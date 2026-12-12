@@ -103,6 +103,41 @@ D15 (noted: use `python -m pytest`, not bare `pytest` — left for qa-tester to 
 
 Pipeline is now fully wired end-to-end, Phases 1-4, in mock mode, with no stub nodes remaining.
 
+### Phase 5 — Robustness (qa-tester) — ✅ DONE, plus part of Phase 7
+Files: `pytest.ini` (new), `tests/test_routers.py`, `tests/test_interrupt_resume.py`,
+`tests/test_very_few_postings.py`, `tests/test_api_errors.py`, `tests/test_malformed_llm_output.py`,
+`tests/test_salary_edge_cases.py` (all new), `tests/test_stats.py` (added one test, nothing else
+touched). Total suite: 67 tests (37 new), all passing.
+
+Verified myself:
+- `python -m pytest -q` → 67 passed. `pytest -q` (bare) → also 67 passed, confirming the new
+  `pytest.ini`'s `pythonpath = .` fix works.
+- Spot-checked coverage against the agent's own table: routers (`route_clarity`, `route_volume`,
+  `route_tool_calls`) each unit-tested directly with hand-built state; interrupt/resume test
+  actually builds the compiled graph with `MemorySaver` and resumes via `Command(resume=...)` on
+  the same `thread_id`; API failure sentinels (429/timeout/500) exercised both at the tool level
+  and through a full-graph run that still produces a brief.
+
+**Bug found by qa-tester, fixed by me (main agent)**: `src/scout/llm.py::_fill_market_brief` used
+`if len(insights) < 4` instead of `while`, so the zero-postings mock case (0 skills) produced only
+3 insights and raised a `ValidationError` inside the mock LLM. Never a user-visible crash (caught
+by `write_brief`'s own fallback per CLAUDE.md §7), but a noisy traceback for an expected case.
+Fixed (`if` → `while`, matching the real fallback template's own logic), verified directly: the
+zero-postings case now produces exactly 4 insights with no exception. Recorded as D17 in DECISIONS.md.
+
+### Phase 7 (partial) — Mock samples (qa-tester) — ✅ DONE for the mock portion
+Per the overnight-run instructions (explicit override of qa-tester's own agent file, which assumes
+real keys), both required samples were produced in `SCOUT_MODE=mock` by actually running
+`python cli.py "..."` and copying its real output, under `samples/_mock/`:
+- `clear_data_analyst_bangalore/` (brief.json, brief.md, run_log.txt)
+- `ambiguous_engineer_texas/` (+ questions.md documenting the 2 clarify Q&As)
+
+Verified no secrets anywhere under `samples/_mock/` (grepped for API key / token patterns — none
+found, as expected since mock mode never reads `.env`). The real-keys sample runs and the
+fresh-clone+check_keys verification remain for the human owner (see final section below).
+
+Key decisions recorded in DECISIONS.md: D16 (pytest.ini fix), D17 (mock filler bug + fix).
+
 (Sections below filled in as each phase completes.)
 
 ## Blocked

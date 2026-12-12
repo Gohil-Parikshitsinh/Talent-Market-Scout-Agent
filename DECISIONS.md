@@ -172,4 +172,26 @@ pytest` (which puts cwd on `sys.path`) works fine and is what every phase has ve
 Left for qa-tester (Phase 5) to decide whether a `pyproject.toml`/`pytest.ini` `pythonpath` setting
 is worth adding, since it's a one-line convenience fix, not a correctness bug.
 
+## D16 — Phase 5: added `pytest.ini` so bare `pytest` matches CLAUDE.md §8's documented command
+
+**Decision:** Added `pythonpath = .` to a new `pytest.ini`, fixing bare `pytest -q` (previously only
+`python -m pytest -q` worked, since the repo root wasn't on `sys.path`). CLAUDE.md §8 documents
+`pytest -q` as the command, so the documented command was made to work rather than leaving the
+quirk for the README to explain around.
+
+## D17 — Bug found by qa-tester, fixed by main agent: mock `MarketBrief` filler under-filled insights
+
+**Bug:** `src/scout/llm.py::_fill_market_brief` used `if len(insights) < 4: insights.append(...)`
+to pad up to the schema's `min_length=4` on `insights`. With zero skills (reachable whenever
+`n_relevant == 0`, e.g. a search that returns nothing), only 3 insights were ever built (2 base +
+1 from the `if`), so `MarketBrief(...)` raised a Pydantic `ValidationError` inside the mock. This
+was never visible as a crash — `nodes/brief.py`'s own `try/except` catches it and falls back to the
+deterministic template brief, exactly as CLAUDE.md §7 requires — but it logged a noisy, confusing
+traceback for what should be a benign, fully-expected mock-filler condition.
+
+**Fix:** Changed `if` to `while` (mirroring the real fallback template in `nodes/brief.py`, which
+already used `while`), verified directly: the zero-postings case now produces exactly 4 insights
+and no exception. Fixed by the main agent directly (one-line, clearly diagnosed by qa-tester with
+exact file/line) rather than re-delegating back to graph-architect for a trivial change.
+
 (Further decisions appended below as phases proceed.)

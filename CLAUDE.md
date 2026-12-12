@@ -189,20 +189,26 @@ talent-market-scout/
 - ✅ both samples produce JSON + MD; all numbers match stats (verified directly by main agent)
 
 ### Phase 5 — Robustness  (`qa-tester`)
-- [ ] tests for each edge case + each router
-- ✅ `pytest` green
+- [x] tests for each edge case + each router
+- ✅ `pytest` green (67 passed; bare `pytest` and `python -m pytest` both work via `pytest.ini`)
 
 ### Phase 6 — Extras
 - [ ] Streamlit UI with pause handling
 - [ ] InMemoryStore for currency/country prefs
-- [ ] deploy to Streamlit Community Cloud
+- [ ] deploy to Streamlit Community Cloud — **skipped per overnight-run instructions**
 - [ ] export graph diagram (mermaid PNG)
 
 ### Phase 7 — Deliverables  (`qa-tester`, `docs-writer`)
-- [ ] samples/clear_data_analyst_bangalore/
-- [ ] samples/ambiguous_engineer_texas/ (+ questions.md)
+- [x] samples/_mock/clear_data_analyst_bangalore/ (mock mode, not real keys — see note below)
+- [x] samples/_mock/ambiguous_engineer_texas/ (+ questions.md)
 - [ ] README, WRITEUP.md (1 page)
-- [ ] fresh-clone test; no secrets in git history
+- [ ] fresh-clone test; no secrets in git history — **deferred**: real per-key fresh-clone test needs
+      real keys; a no-secrets grep check was done on samples/_mock/ instead (see PROGRESS.md)
+
+Note: per explicit overnight-run instructions, Phase 7's two required samples were produced in
+`SCOUT_MODE=mock` under `samples/_mock/` instead of with real API keys under `samples/`. The human
+owner should run the two real sample requests once they have keys (see PROGRESS.md's final section
+for exact steps) and decide whether to keep, replace, or supplement the mock samples.
 
 ---
 

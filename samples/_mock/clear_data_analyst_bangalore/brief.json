@@ -1,0 +1,54 @@
+{
+  "role": "Data Analyst",
+  "location": "Bangalore",
+  "summary": "60 relevant postings were found for Data Analyst in Bangalore, with 8.3% posted in the last 7 days.",
+  "insights": [
+    {
+      "dimension": "demand",
+      "text": "60 relevant postings were found, with 8.3% posted in the last 7 days (n=60).",
+      "confidence": "High",
+      "n_postings": 60
+    },
+    {
+      "dimension": "compensation",
+      "text": "Disclosed salaries have a median of 760000.0 INR, based on 17 postings (n=17).",
+      "confidence": "Medium",
+      "n_postings": 17
+    },
+    {
+      "dimension": "skills",
+      "text": "SQL was mentioned in 49 postings (81.7%) (n=49).",
+      "confidence": "High",
+      "n_postings": 49
+    },
+    {
+      "dimension": "skills",
+      "text": "Excel was mentioned in 36 postings (60.0%) (n=36).",
+      "confidence": "High",
+      "n_postings": 36
+    }
+  ],
+  "recommendations": {
+    "job_title": "Data Analyst",
+    "salary_band": "700000.0-863500.0 INR",
+    "top_skills": [
+      "SQL",
+      "Excel",
+      "Power BI",
+      "Python",
+      "Tableau"
+    ]
+  },
+  "outlook": {
+    "level": "Competitive",
+    "reason": "n_relevant=60, top-5 employer share=33.3%."
+  },
+  "run_notes": {
+    "questions_asked": [],
+    "postings_analysed": 60,
+    "fetch_attempts": 1,
+    "assumptions": [],
+    "errors": []
+  },
+  "generated_at": "2026-12-12T18:03:58.327921+00:00"
+}

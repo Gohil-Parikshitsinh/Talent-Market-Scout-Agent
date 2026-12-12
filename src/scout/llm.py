@@ -338,7 +338,7 @@ def _fill_market_brief(raw_text: str) -> dict:
                 "n_postings": s.get("n_postings", 0),
             }
         )
-    if len(insights) < 4:
+    while len(insights) < 4:
         insights.append(
             {
                 "dimension": "demand",

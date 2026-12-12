@@ -1,0 +1,12 @@
+
+I need a bit more detail before searching:
+  - Which specific Engineer discipline/title do you mean (e.g. Software, Civil, Mechanical)?
+    >   - Which specific city in Texas should we focus on?
+    > 
+--- Request understood ---
+role='Software Engineer' location='Austin' country='us' seniority=None work_mode=None currency='USD'
+
+--- Assumptions ---
+- Treated 3 disclosed salary figure(s) under 500 as hourly rates and annualised them (x2080).
+
+Saved run to runs/20261212-180420

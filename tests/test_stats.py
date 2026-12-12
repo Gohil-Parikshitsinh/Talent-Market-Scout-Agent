@@ -162,6 +162,26 @@ def test_fan_out_batches_do_not_exceed_batch_size():
     assert total_sent == len(postings)
 
 
+def test_fan_out_exact_batch_count_for_200plus_postings():
+    """CLAUDE.md §2's ">200 postings" edge case, pinned to an exact number
+    (not just "more than one", the looser check above). The raw fixture has
+    265 records (250 unique after dedup, 15 duplicate ids) — fan_out itself
+    doesn't dedupe (that's collect_and_dedupe/compute_stats's job), so at
+    BATCH_SIZE=40 it must dispatch exactly ceil(265/40) == 7 Send()s."""
+    import math
+
+    postings = _load_fixture_postings()
+    assert len(postings) > 200
+    sends = fan_out(_base_state(postings))
+    expected_batches = math.ceil(len(postings) / config.BATCH_SIZE)
+    assert expected_batches == 7
+    assert len(sends) == expected_batches
+    sizes = [len(send.arg["batch"]) for send in sends]
+    assert sizes[:-1] == [config.BATCH_SIZE] * (len(sizes) - 1), "every batch but the last must be full-sized"
+    assert sizes[-1] == len(postings) - config.BATCH_SIZE * (expected_batches - 1)
+    assert sum(sizes) == len(postings)
+
+
 def test_fan_out_empty_postings_still_dispatches_one_batch():
     """Zero postings must not dead-end the graph before merge_analysis runs
     (an empty `[]` from a conditional-edge Send router stops that branch
