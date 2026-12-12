@@ -239,24 +239,26 @@ pytest -q
 - Don't add features before Phases 1–4 pass — a working core beats unfinished extras.
 - Don't write code the human owner can't explain; add short docstrings explaining *why*.
 
-
 ## 11. No-live-API rule (development)
 
 - NEVER call the real Gemini or Adzuna APIs during development or tests. Do not run
-  scripts/check_keys.py. Do not read or print .env values.
-- `config.py` has `SCOUT_MODE = os.getenv("SCOUT_MODE", "mock")`. Only "live" uses real APIs.
-- Mock Adzuna: `tests/fixtures/adzuna/*.json` — raw responses in the exact Adzuna format
-  (`count`, `mean`, `results[]` with `id, title, description, created, redirect_url,
-  salary_min, salary_max, salary_is_predicted, contract_time, contract_type,
-  company.display_name, location.display_name, location.area[], category.label`).
+  `scripts/check_keys.py`. Do not read or print `.env` values.
+- `config.py` has `SCOUT_MODE = os.getenv("SCOUT_MODE", "mock")`. Only `"live"` uses real APIs.
+- **Mock Adzuna:** `tests/fixtures/adzuna/*.json` — raw responses in the exact documented
+  Adzuna format: top-level `count`, `mean`, `results[]`; each result has `id, title,
+  description (truncated ~500 chars), created (ISO 8601, e.g. "2026-12-01T10:00:00Z"),
+  redirect_url, salary_min, salary_max, salary_is_predicted, contract_time, contract_type,
+  company.display_name, location.display_name, location.area[], category.label`.
   Include: a normal page (50 results), a sparse page (3 results), an empty page,
-  INR and USD salaries, hourly values, missing salary, predicted salary (as 0/1 AND true/false),
-  duplicates across pages, skill spelling variants.
+  INR and USD salaries, hourly values, missing salary, predicted salary
+  (as 0/1 AND as true/false — parse both), duplicates across pages, skill spelling variants.
+  Cover at least: "data analyst"/Bangalore (in), "software engineer"/Austin (us),
+  "civil engineer"/Texas (us), plus one niche role that returns few results.
 - `tools.py` in mock mode loads fixtures by matching `what`/`where`; unmatched → sparse fixture.
-  Also simulate failures: `what="__429__"`, `"__timeout__"`, `"__500__"`.
-- Mock LLM: `llm.py` in mock mode returns LangChain's `GenericFakeChatModel` /
-  a scripted fake that returns valid Pydantic objects for each structured-output call
-  and scripted tool calls for the agent node.
-- Tests: an autouse pytest fixture blocks all real network (monkeypatch httpx) so a
-  leaked live call fails loudly.
-- Live mode is used only in Phase 7 for the two sample runs, with explicit user approval.
+  Simulate failures with `what="__429__"`, `"__timeout__"`, `"__500__"`.
+- **Mock LLM:** `llm.py` in mock mode returns a scripted fake chat model that returns valid
+  Pydantic objects for each structured-output call and scripted tool calls for the agent node.
+  Keep the mock deterministic so tests are stable.
+- **Tests:** an autouse pytest fixture in `tests/conftest.py` blocks all real network
+  (monkeypatch httpx) so any leaked live call fails loudly.
+- Live mode is used only in Phase 7 for the two real sample runs, done by the human owner.
