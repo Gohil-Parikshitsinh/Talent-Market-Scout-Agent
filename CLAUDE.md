@@ -152,14 +152,16 @@ talent-market-scout/
 ## 6. Phase checklist (update as you go)
 
 ### Phase 0 — Setup
-- [ ] requirements.txt, .gitignore (.env), .env.example, folder skeleton
-- [ ] `scripts/check_keys.py` → one Gemini call + one Adzuna call print OK
+- [x] requirements.txt, .gitignore (.env), .env.example, folder skeleton
+- [ ] `scripts/check_keys.py` → one Gemini call + one Adzuna call print OK — **intentionally not run**
+      during this mock-mode build per §11 (no real keys exist in this environment); human owner runs
+      this once in Phase 7 with real keys.
 
 ### Phase 1 — State + skeleton + HITL  (`graph-architect`)
-- [ ] Pydantic models + AgentState
-- [ ] llm.py with InMemoryRateLimiter + retry
-- [ ] intake, assess_clarity, clarify (interrupt), route_clarity
-- [ ] stub downstream nodes; compile with MemorySaver; cli.py resume loop
+- [x] Pydantic models + AgentState
+- [x] llm.py with InMemoryRateLimiter + retry (live mode) / deterministic mock model (mock mode, default)
+- [x] intake, assess_clarity, clarify (interrupt), route_clarity
+- [x] stub downstream nodes; compile with MemorySaver; cli.py resume loop
 - ✅ "Engineer, Texas" pauses & resumes; "Data Analyst, Bangalore" skips; double-vague → assumption
 
 ### Phase 2 — Search + tool loop + retry  (`tools-engineer`)

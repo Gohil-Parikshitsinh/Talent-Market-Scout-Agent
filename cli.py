@@ -1,0 +1,99 @@
+"""Terminal runner.
+
+    python cli.py "Data Analyst, Bangalore"
+
+Runs the graph on a fresh thread_id; whenever the graph pauses at clarify()
+(`__interrupt__` in the result), prints the questions, reads answers from
+stdin, and resumes with `Command(resume=answers)` on the *same* thread_id.
+Loops until the graph reaches END, then saves whatever it produced to
+`runs/<timestamp>/` (a full MarketBrief once Phase 4 is wired in; for now,
+the understood request/plan/assumptions).
+"""
+
+import json
+import sys
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+from langgraph.types import Command
+
+from src.scout.graph import build_graph
+
+
+def _ask_questions(questions: list[str]) -> dict:
+    print("\nI need a bit more detail before searching:")
+    answers: dict[str, str] = {}
+    for q in questions:
+        answers[q] = input(f"  - {q}\n    > ").strip()
+    return answers
+
+
+def _json_default(obj):
+    # Pydantic v2 models (HiringRequest, ClarityCheck, SearchPlan, QA, ...)
+    # don't serialise with plain `json.dumps` out of the box.
+    if hasattr(obj, "model_dump"):
+        return obj.model_dump()
+    return str(obj)
+
+
+def run(raw_input: str) -> dict:
+    graph = build_graph()
+    thread_id = str(uuid.uuid4())
+    run_config = {"configurable": {"thread_id": thread_id}}
+
+    result = graph.invoke({"raw_input": raw_input}, run_config)
+    while "__interrupt__" in result:
+        interrupt_obj = result["__interrupt__"][0]
+        questions = interrupt_obj.value.get("questions", [])
+        answers = _ask_questions(questions)
+        result = graph.invoke(Command(resume=answers), run_config)
+
+    return result
+
+
+def save_run(raw_input: str, state: dict) -> Path:
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    out_dir = Path("runs") / stamp
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    brief = state.get("brief")
+    payload = {
+        "raw_input": raw_input,
+        "request": state.get("request"),
+        "clarity": state.get("clarity"),
+        "qa_log": state.get("qa_log", []),
+        "clarify_rounds": state.get("clarify_rounds"),
+        "plan": state.get("plan"),
+        "assumptions": state.get("assumptions", []),
+        "brief": brief,
+    }
+    (out_dir / "run.json").write_text(json.dumps(payload, indent=2, default=_json_default))
+
+    if brief is not None:
+        (out_dir / "brief.json").write_text(json.dumps(brief, indent=2, default=_json_default))
+
+    return out_dir
+
+
+def main() -> None:
+    if len(sys.argv) < 2:
+        print('Usage: python cli.py "<hiring request, e.g. Data Analyst, Bangalore>"')
+        raise SystemExit(1)
+
+    raw_input = " ".join(sys.argv[1:])
+    final_state = run(raw_input)
+
+    print("\n--- Request understood ---")
+    print(final_state.get("request"))
+    if final_state.get("assumptions"):
+        print("\n--- Assumptions ---")
+        for a in final_state["assumptions"]:
+            print(f"- {a}")
+
+    out_dir = save_run(raw_input, final_state)
+    print(f"\nSaved run to {out_dir}")
+
+
+if __name__ == "__main__":
+    main()
