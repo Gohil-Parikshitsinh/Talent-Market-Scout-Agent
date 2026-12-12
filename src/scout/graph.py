@@ -5,21 +5,47 @@ plan_search, then a chain of trivial pass-through stubs standing in for the
 rest of the pipeline (CLAUDE.md §3 diagram), so the graph compiles end-to-end
 and the overall shape is visible before Phase 2/3/4 fill each stub in.
 
+Phase 3 (analysis-engineer) replaced the compute_stats/fan_out_analyse/
+merge_analysis stubs with real nodes: compute_stats -> (fan_out router,
+Send-based) -> analyse_batch (xN, parallel) -> merge_analysis. Phase 2
+(tools-engineer) replaced `agent`/`collect_and_dedupe` with the real
+agent<->tools search loop below. `write_brief`, `render` (Phase 4) are still
+stubs.
+
 Routers return string literals matching edge names (CLAUDE.md §7) and are the
-only place allowed to decide "what happens next" — nodes never do.
+only place allowed to decide "what happens next" — nodes never do. The one
+exception is `fan_out` (Send-based conditional edge), which is the standard
+LangGraph map-reduce pattern: it returns a *list* of `Send` objects instead of
+a string, one per analyse_batch dispatch.
 """
 
 import logging
 
+from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
+from langgraph.prebuilt import ToolNode
 
 from . import config
+from .nodes.analyse import analyse_batch, fan_out, merge_analysis
 from .nodes.clarify import assess_clarity, clarify
+from .nodes.fetch import agent, broaden_plan, collect_and_dedupe
 from .nodes.intake import intake
 from .nodes.plan import plan_search
-from .state import AgentState, ClarityCheck, HiringRequest, Posting, QA, SearchPlan
+from .nodes.stats import compute_stats
+from .state import (
+    AgentState,
+    ClarityCheck,
+    HiringRequest,
+    MarketStats,
+    Posting,
+    QA,
+    SearchPlan,
+    SkillBatch,
+    SkillCount,
+)
+from .tools import search_jobs
 
 logger = logging.getLogger(__name__)
 
@@ -58,36 +84,37 @@ def route_clarity(state: AgentState) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Downstream stubs (CLAUDE.md §3 diagram). Each name matches the diagram so
-# Phase 2/3/4 owners can replace the function body (import their real node
-# from tools.py/nodes/fetch.py/nodes/stats.py/etc.) without renaming edges
-# here. They intentionally do nothing yet.
+# Routers for the Phase 2 agent<->tools / broaden loop (CLAUDE.md §3's two
+# conditional edges: "clarify or skip" above, "enough postings or fetch
+# again" below). `write_brief_stub`/`render_stub` further down are Phase 4's
+# remaining placeholders.
 # ---------------------------------------------------------------------------
 
 
-def agent_stub(state: AgentState) -> dict:
-    """Placeholder for the LLM.bind_tools() <-> ToolNode loop (tools-engineer, Phase 2)."""
-    return {}
+def route_tool_calls(state: AgentState) -> str:
+    """CLAUDE.md §3's `agent (LLM.bind_tools) <-> tools (ToolNode)` edge: keep
+    looping while the last AIMessage asked for tool calls, otherwise the
+    search loop for this pass is done and dedupe can run. Same stop signal in
+    mock mode (empty `TOOL_SCRIPT` -> empty `tool_calls`) and live mode (the
+    real model simply stops calling tools)."""
+    last = state["messages"][-1] if state["messages"] else None
+    if isinstance(last, AIMessage) and last.tool_calls:
+        return "tools"
+    return "collect_and_dedupe"
 
 
-def collect_and_dedupe_stub(state: AgentState) -> dict:
-    """Placeholder for dedupe + relevance filtering (tools-engineer, Phase 2)."""
-    return {}
-
-
-def compute_stats_stub(state: AgentState) -> dict:
-    """Placeholder for pure-Python MarketStats computation (analysis-engineer, Phase 3)."""
-    return {}
-
-
-def fan_out_analyse_stub(state: AgentState) -> dict:
-    """Placeholder for the Send() fan-out into analyse_batch (analysis-engineer, Phase 3)."""
-    return {}
-
-
-def merge_analysis_stub(state: AgentState) -> dict:
-    """Placeholder for merging SkillBatch results into SkillCount (analysis-engineer, Phase 3)."""
-    return {}
+def route_volume(state: AgentState) -> str:
+    """CLAUDE.md §3's "enough postings or fetch again" conditional edge.
+    `fetch_attempts` is incremented once per `collect_and_dedupe` pass
+    (including the first, pre-broaden one), so `<= MAX_FETCH_RETRIES` lets
+    exactly `MAX_FETCH_RETRIES` broaden_plan calls happen before giving up and
+    continuing anyway (collect_and_dedupe already logged why, in
+    `assumptions`, when that happens)."""
+    if len(state["postings"]) >= config.MIN_POSTINGS:
+        return "compute_stats"
+    if state["fetch_attempts"] <= config.MAX_FETCH_RETRIES:
+        return "broaden_plan"
+    return "compute_stats"
 
 
 def write_brief_stub(state: AgentState) -> dict:
@@ -111,12 +138,16 @@ def build_graph():
     graph.add_node("apply_clarify_default", apply_clarify_default)
     graph.add_node("plan_search", plan_search)
 
-    # Downstream stubs — see note above.
-    graph.add_node("agent", agent_stub)
-    graph.add_node("collect_and_dedupe", collect_and_dedupe_stub)
-    graph.add_node("compute_stats", compute_stats_stub)
-    graph.add_node("fan_out_analyse", fan_out_analyse_stub)
-    graph.add_node("merge_analysis", merge_analysis_stub)
+    # Phase 2 (tools-engineer): agent<->tools search loop, dedupe, broaden.
+    # Phase 3 (analysis-engineer) owns compute_stats/analyse_batch/merge_analysis
+    # below; Phase 4 (brief-writer) still owns write_brief/render as stubs.
+    graph.add_node("agent", agent)
+    graph.add_node("tools", ToolNode([search_jobs]))
+    graph.add_node("collect_and_dedupe", collect_and_dedupe)
+    graph.add_node("broaden_plan", broaden_plan)
+    graph.add_node("compute_stats", compute_stats)
+    graph.add_node("analyse_batch", analyse_batch)
+    graph.add_node("merge_analysis", merge_analysis)
     graph.add_node("write_brief", write_brief_stub)
     graph.add_node("render", render_stub)
 
@@ -130,13 +161,25 @@ def build_graph():
     graph.add_edge("clarify", "assess_clarity")
     graph.add_edge("apply_clarify_default", "plan_search")
 
-    # Phase 2 replaces this straight edge with the real agent<->tools loop and
-    # route_volume (enough postings? broaden and retry, or move on).
+    # agent<->tools loop (CLAUDE.md §3): agent decides what's left to search
+    # (or stops), tools runs any search_jobs calls and loops back to agent.
     graph.add_edge("plan_search", "agent")
-    graph.add_edge("agent", "collect_and_dedupe")
-    graph.add_edge("collect_and_dedupe", "compute_stats")
-    graph.add_edge("compute_stats", "fan_out_analyse")
-    graph.add_edge("fan_out_analyse", "merge_analysis")
+    graph.add_conditional_edges("agent", route_tool_calls, {"tools": "tools", "collect_and_dedupe": "collect_and_dedupe"})
+    graph.add_edge("tools", "agent")
+
+    # "Enough postings or fetch again" (CLAUDE.md §2): broaden_plan loops back
+    # into the same agent<->tools loop with a wider plan, capped at
+    # MAX_FETCH_RETRIES attempts (route_volume), then proceeds regardless.
+    graph.add_conditional_edges(
+        "collect_and_dedupe", route_volume, {"broaden_plan": "broaden_plan", "compute_stats": "compute_stats"}
+    )
+    graph.add_edge("broaden_plan", "agent")
+
+    # Send-based fan-out (CLAUDE.md §3/§6 Phase 3): `fan_out` is a router, not
+    # a node — it returns one Send("analyse_batch", {...}) per BATCH_SIZE
+    # chunk of postings, so N postings cost ceil(N/BATCH_SIZE) LLM calls.
+    graph.add_conditional_edges("compute_stats", fan_out, ["analyse_batch"])
+    graph.add_edge("analyse_batch", "merge_analysis")
     graph.add_edge("merge_analysis", "write_brief")
     graph.add_edge("write_brief", "render")
     graph.add_edge("render", END)
@@ -148,6 +191,9 @@ def build_graph():
     # to resume at all). Safe here: MemorySaver is in-process, never untrusted
     # external data.
     serde = JsonPlusSerializer(
-        allowed_msgpack_modules=[HiringRequest, ClarityCheck, QA, SearchPlan, Posting]
+        allowed_msgpack_modules=[
+            HiringRequest, ClarityCheck, QA, SearchPlan, Posting,
+            MarketStats, SkillBatch, SkillCount,
+        ]
     )
     return graph.compile(checkpointer=MemorySaver(serde=serde))

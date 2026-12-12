@@ -1,0 +1,318 @@
+{
+  "count": 57,
+  "mean": 91000.0,
+  "results": [
+    {
+      "id": "ce-0001",
+      "title": "Civil Engineer",
+      "description": "Civil Engineer role at Lonestar Structural. AutoCAD and structural analysis experience required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-01T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0001",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Lonestar Structural"
+      },
+      "location": {
+        "display_name": "Houston, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Houston"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0002",
+      "title": "Senior Civil Engineer",
+      "description": "Senior Civil Engineer role at Alamo Civil Group. Experience with highway/transportation design and Revit a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-02T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0002",
+      "salary_min": 73500,
+      "salary_max": 106500,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Alamo Civil Group"
+      },
+      "location": {
+        "display_name": "Dallas, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Dallas"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0003",
+      "title": "Civil Engineer - Structural",
+      "description": "Civil Engineer - Structural role at Gulf Coast Engineering. PE license preferred; experience with site grading and drainage design. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-03T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0003",
+      "salary_min": 75000,
+      "salary_max": 108000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Gulf Coast Engineering"
+      },
+      "location": {
+        "display_name": "San Antonio, TX",
+        "area": [
+          "US",
+          "Texas",
+          "San Antonio"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0004",
+      "title": "Civil Engineer (Transportation)",
+      "description": "Civil Engineer (Transportation) role at Pecos Infrastructure. AutoCAD and structural analysis experience required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-04T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0004",
+      "salary_min": 76500,
+      "salary_max": 109500,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Pecos Infrastructure"
+      },
+      "location": {
+        "display_name": "Fort Worth, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Fort Worth"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0005",
+      "title": "Civil Engineer",
+      "description": "Civil Engineer role at Brazos Civil Partners. Experience with highway/transportation design and Revit a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-05T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0005",
+      "salary_min": 78000,
+      "salary_max": 111000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Brazos Civil Partners"
+      },
+      "location": {
+        "display_name": "Houston, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Houston"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0006",
+      "title": "Senior Civil Engineer",
+      "description": "Senior Civil Engineer role at Trinity Bridge Works. PE license preferred; experience with site grading and drainage design. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-06T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0006",
+      "salary_min": 79500,
+      "salary_max": 112500,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Trinity Bridge Works"
+      },
+      "location": {
+        "display_name": "Dallas, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Dallas"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0007",
+      "title": "Civil Engineer - Structural",
+      "description": "Civil Engineer - Structural role at Lonestar Structural. AutoCAD and structural analysis experience required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-07T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0007",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Lonestar Structural"
+      },
+      "location": {
+        "display_name": "San Antonio, TX",
+        "area": [
+          "US",
+          "Texas",
+          "San Antonio"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0008",
+      "title": "Civil Engineer (Transportation)",
+      "description": "Civil Engineer (Transportation) role at Alamo Civil Group. Experience with highway/transportation design and Revit a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-08T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0008",
+      "salary_min": 82500,
+      "salary_max": 115500,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Alamo Civil Group"
+      },
+      "location": {
+        "display_name": "Fort Worth, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Fort Worth"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0009",
+      "title": "Civil Engineer",
+      "description": "Civil Engineer role at Gulf Coast Engineering. PE license preferred; experience with site grading and drainage design. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-09T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0009",
+      "salary_min": 84000,
+      "salary_max": 117000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Gulf Coast Engineering"
+      },
+      "location": {
+        "display_name": "Houston, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Houston"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0010",
+      "title": "Senior Civil Engineer",
+      "description": "Senior Civil Engineer role at Pecos Infrastructure. AutoCAD and structural analysis experience required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-10T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0010",
+      "salary_min": 85500,
+      "salary_max": 118500,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Pecos Infrastructure"
+      },
+      "location": {
+        "display_name": "Dallas, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Dallas"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0011",
+      "title": "Civil Engineer - Structural",
+      "description": "Civil Engineer - Structural role at Brazos Civil Partners. Experience with highway/transportation design and Revit a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-11T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0011",
+      "salary_min": 87000,
+      "salary_max": 120000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Brazos Civil Partners"
+      },
+      "location": {
+        "display_name": "San Antonio, TX",
+        "area": [
+          "US",
+          "Texas",
+          "San Antonio"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ce-0012",
+      "title": "Civil Engineer (Transportation)",
+      "description": "Civil Engineer (Transportation) role at Trinity Bridge Works. PE license preferred; experience with site grading and drainage design. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-12T10:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ce-0012",
+      "salary_min": 88500,
+      "salary_max": 121500,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Trinity Bridge Works"
+      },
+      "location": {
+        "display_name": "Fort Worth, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Fort Worth"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    }
+  ]
+}

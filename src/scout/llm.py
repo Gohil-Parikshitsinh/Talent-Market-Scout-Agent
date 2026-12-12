@@ -213,6 +213,39 @@ def _fill_clarity_check(raw_text: str) -> dict:
     }
 
 
+def _fill_skill_batch(raw_text: str) -> dict:
+    """analyse_batch()'s heuristic: a real Gemini call would read each
+    posting's title+description and extract skill mentions; offline we
+    pattern-match a fixed keyword list against the same compact prompt text
+    `nodes/analyse.py` builds (one "id=... | title=... | description=..."
+    line per posting), so the mock pipeline exercises realistic-looking,
+    deterministic skill extraction instead of always returning an empty
+    batch (CLAUDE.md §11 / this file's module docstring: later phases may
+    add their own `_SPECIAL_FILLERS` entry for more useful mock output)."""
+    from .normalise import SKILL_ALIASES
+
+    # Longest-first so e.g. "power bi" matches before a hypothetical shorter
+    # substring would, and so multi-word aliases aren't shadowed by a prefix.
+    keywords = sorted(set(SKILL_ALIASES.keys()), key=len, reverse=True)
+    line_re = re.compile(r"id=(\S+)\s*\|\s*title=(.*?)\s*\|\s*description=(.*)")
+
+    items = []
+    for line in raw_text.splitlines():
+        m = line_re.match(line.strip())
+        if not m:
+            continue
+        posting_id, title, description = m.groups()
+        text_low = f"{title} {description}".lower()
+        found: list[str] = []
+        for kw in keywords:
+            if kw in found:
+                continue
+            if re.search(rf"\b{re.escape(kw)}\b", text_low):
+                found.append(kw)
+        items.append({"posting_id": posting_id, "skills": found})
+    return {"items": items}
+
+
 def _fill_search_plan(raw_text: str) -> dict:
     """plan_search()'s heuristic, applied to the same 'role=..; location=..' context."""
     kv = _parse_kv(raw_text)
@@ -247,6 +280,7 @@ _SPECIAL_FILLERS = {
     "HiringRequest": _fill_hiring_request,
     "ClarityCheck": _fill_clarity_check,
     "SearchPlan": _fill_search_plan,
+    "SkillBatch": _fill_skill_batch,
 }
 
 

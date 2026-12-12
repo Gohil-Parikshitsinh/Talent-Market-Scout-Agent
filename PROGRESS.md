@@ -30,15 +30,54 @@ Open issues handed to Phase 2/3 owners: `state.py`'s `stats`/`skills`/`batch_res
 fields are `Any` pending their real Pydantic models; tools-engineer needs the `TOOL_SCRIPT`
 mechanism in `llm.py` to script the agent⇄tool loop deterministically.
 
+### Phase 2 — Search + tool loop + retry (tools-engineer) — ✅ DONE
+Files: `src/scout/tools.py` (Adzuna client, mock+live, `@tool search_jobs`), `src/scout/nodes/fetch.py`
+(`agent`, `collect_and_dedupe`, `broaden_plan`), `src/scout/normalise.py` (+dedupe functions, shared
+file with Phase 3), `src/scout/graph.py` (real `agent`/`tools`/`collect_and_dedupe`/`broaden_plan`
+nodes + `route_tool_calls`/`route_volume` conditional edges), `tests/fixtures/adzuna/*.json` (6 fixture
+files incl. failure sentinels `__429__`/`__timeout__`/`__500__`/`__empty__`).
+
+Verified myself, mock mode, directly through the compiled graph (not just the subagent's word):
+- "Data Analyst, Bangalore" → 60 deduped/relevant postings, `fetch_attempts=1` (≥30 required — pass).
+- "Welding Inspector, Loveland" (niche/small-town) → resumed clarify once, then broadened exactly
+  twice (`fetch_attempts=3`), continued with 3 postings and 2 broaden-reason assumptions + 1
+  give-up assumption, no crash, no infinite loop.
+- `what="__429__"` sentinel (simulated dead API) → 2 entries in `api_errors`, 0 postings, run still
+  reaches `compute_stats`/`render` without raising.
+- `python cli.py "Data Analyst, Bangalore"` end-to-end through the real CLI — completes cleanly.
+- `pytest -q` → 30 passed (unchanged from Phase 1/3's own tests; Phase 2 has no dedicated pytest
+  file yet — qa-tester owns formalizing router/edge-case tests in Phase 5, using the fixtures and
+  sentinels tools-engineer built).
+
+Key decisions recorded in DECISIONS.md: D7 (cache keyed by thread_id), D8 (fetch_attempts
+increments every pass), D9 (MAX_TOOL_CALLS bounds each pass, not the whole run), D11 (fan_out
+empty-batch dispatch, shared with Phase 3).
+
+### Phase 3 — Analysis (analysis-engineer) — ✅ DONE
+Files: `src/scout/normalise.py` (+salary/skill functions), `src/scout/nodes/stats.py` (`compute_stats`,
+pure Python), `src/scout/nodes/analyse.py` (`fan_out`/`analyse_batch`/`merge_analysis`), `src/scout/state.py`
+(added `MarketStats`, `SkillBatch`, `SkillCount`, `EmployerCount`, `PostingSkills`; tightened the
+Phase-1 `Any`-typed fields), `src/scout/llm.py` (`_SPECIAL_FILLERS["SkillBatch"]` for realistic mock
+skill output), `src/scout/graph.py` (real `compute_stats`/`fan_out`/`analyse_batch`/`merge_analysis`
+wiring via LangGraph's `Send` map-reduce pattern), `tests/fixtures/postings.json` (265 raw / 250
+unique-id postings), `tests/test_normalise.py` (17 tests), `tests/test_stats.py` (13 tests).
+
+Verified myself:
+- `pytest -q` → 30 passed.
+- Full 250-posting fixture flows through `compute_stats → fan_out → analyse_batch → merge_analysis`
+  inside a real compiled LangGraph (not just unit-level function calls) with 7 parallel `Send`
+  batches (40×6 + 25), no context/rate-limit errors, correct `operator.add` merge.
+- Confirmed `MarketStats`/`SkillCount` shapes (documented for brief-writer in the subagent's report,
+  folded into this file for continuity): `salary_n`/`salary_disclosed_pct` always populated even
+  below the 5-posting disclosure threshold; `salary_median`/`p25`/`p75`/`currency` null below it;
+  `skills` already sorted descending by `n_postings`, capped at 15.
+
+Key decisions recorded in DECISIONS.md: D10 (salary_n always populated), D11 (fan_out empty-batch
+dispatch).
+
 (Sections below filled in as each phase completes.)
 
 ## Blocked
-- **GitHub push is refused for this repo**: `git push` fails with `repo_not_connected` —
-  Claude's GitHub access is not connected/installed for `gohil-parikshitsinh/talent-market-scout-agent`
-  at the organization level. Likely cause: the Claude GitHub App isn't installed on this repo, or the
-  GitHub connection needs re-linking. Fix (human owner, when awake): install the Claude GitHub App at
-  https://github.com/apps/claude/installations/select_target, or reconnect GitHub at
-  https://claude.ai/customize/connectors?auth_start=github&auth_start_force=1 — then any push from a
-  new/continued session will go through. In the meantime, every phase is still committed locally on
-  `claude/trusting-cori-rcedfe` so no work is lost; I will keep retrying the push periodically and will
-  push everything in one go the moment it succeeds.
+(none currently — the earlier GitHub push block was resolved once the human owner installed the
+Claude GitHub App; `claude/trusting-cori-rcedfe` is pushed through Phase 1. Will keep pushing after
+each subsequent phase.)

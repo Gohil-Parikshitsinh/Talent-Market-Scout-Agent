@@ -12,10 +12,15 @@ fields are typed loosely (`Any`) with a comment pointing at who owns the real
 type; the owning subagent tightens the annotation when they add their model,
 which is an explicitly-anticipated, main-agent-approved schema change, not a
 violation of the freeze.
+
+Phase 3 (analysis-engineer) update: `MarketStats`, `PostingSkills`,
+`SkillBatch`, `SkillCount` added below and `stats`/`batch_results`/`skills`
+tightened accordingly. `brief` (MarketBrief, Phase 4/brief-writer) is still
+`Any` pending that phase.
 """
 
 import operator
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field
@@ -92,6 +97,68 @@ class Posting(BaseModel):
     url: str = Field(..., description="Link back to the real posting, so every number traces to evidence.")
 
 
+class EmployerCount(BaseModel):
+    """One row of `MarketStats.top_employers`: a company and how many of the
+    (deduped) relevant postings it posted."""
+
+    name: str = Field(..., description="Employer display name.")
+    count: int = Field(..., description="Number of relevant postings from this employer.")
+
+
+class MarketStats(BaseModel):
+    """Pure-Python market numbers computed in `nodes/stats.py`. CLAUDE.md's
+    golden rule for this module: the LLM never computes or overrides any of
+    these — `write_brief` (Phase 4/brief-writer) may only narrate them.
+
+    Salary fields (`salary_median`, `salary_p25`, `salary_p75`, `currency`)
+    are `None` whenever `salary_n < SALARY_MIN_DISCLOSURES` — too few
+    employer-disclosed figures to report a trustworthy distribution.
+    `salary_n`/`salary_disclosed_pct` are still reported in that case (they
+    *are* the evidence for why pay couldn't be summarised).
+    """
+
+    n_relevant: int = Field(..., description="Deduped relevant posting count the rest of these stats are based on.")
+    pct_last_7d: float = Field(..., description="% of n_relevant posted in the last 7 days.")
+    pct_last_30d: float = Field(..., description="% of n_relevant posted in the last 30 days.")
+    top_employers: list[EmployerCount] = Field(
+        default_factory=list, max_length=5, description="Top 5 employers by posting count."
+    )
+    salary_n: int = Field(..., description="Count of postings with employer-disclosed (non-predicted) pay.")
+    salary_disclosed_pct: float = Field(..., description="salary_n / n_relevant, as a percentage.")
+    salary_median: Optional[float] = Field(None, description="Median annualised disclosed salary, or None if salary_n too low.")
+    salary_p25: Optional[float] = Field(None, description="25th percentile annualised disclosed salary, or None.")
+    salary_p75: Optional[float] = Field(None, description="75th percentile annualised disclosed salary, or None.")
+    currency: Optional[str] = Field(None, description="Currency the salary figures are reported in, or None if withheld.")
+    period: Literal["annual"] = Field("annual", description="Salary figures are always normalised to an annual period.")
+
+
+class PostingSkills(BaseModel):
+    """One posting's raw extracted skills, as the LLM saw them (pre-alias-merge)."""
+
+    posting_id: str = Field(..., description="Posting id these skills were extracted from.")
+    skills: list[str] = Field(default_factory=list, description="Raw skill/tool/technology strings mentioned.")
+
+
+class SkillBatch(BaseModel):
+    """Structured output of one `analyse_batch` call (one `BATCH_SIZE` chunk
+    of postings). `note` is set instead of raising when the LLM call itself
+    failed, so a bad batch degrades to "no skills from this batch" rather
+    than crashing the run (CLAUDE.md §7)."""
+
+    items: list[PostingSkills] = Field(default_factory=list, description="One entry per posting in the batch (best-effort).")
+    note: Optional[str] = Field(None, description="Set when this batch's LLM call failed or was skipped; never raised.")
+
+
+class SkillCount(BaseModel):
+    """One row of the merged top-15 skill list: a canonical skill name and
+    how many distinct postings mention it (counted once per posting even if
+    repeated in one description)."""
+
+    name: str = Field(..., description="Canonical (alias-merged) skill display name.")
+    n_postings: int = Field(..., description="Number of distinct postings mentioning this skill.")
+    pct: float = Field(..., description="n_postings / n_relevant, as a percentage.")
+
+
 # ---------------------------------------------------------------------------
 # Graph state
 # ---------------------------------------------------------------------------
@@ -122,13 +189,13 @@ class AgentState(TypedDict):
 
     api_errors: list[str]  # every external-call failure, logged not raised (CLAUDE.md §7)
 
-    stats: Optional[Any]  # MarketStats (analysis-engineer, Phase 3) once computed in pure Python
+    stats: Optional[MarketStats]  # computed in pure Python by nodes/stats.py, no LLM involved
 
     # Send() fan-in from analyse_batch; operator.add concatenates each batch's
     # result list rather than overwriting, since batches run in parallel.
-    batch_results: Annotated[list[Any], operator.add]  # list[SkillBatch] (analysis-engineer, Phase 3)
+    batch_results: Annotated[list[SkillBatch], operator.add]
 
-    skills: list[Any]  # list[SkillCount] (analysis-engineer, Phase 3), merged/normalised across batches
+    skills: list[SkillCount]  # merged/alias-normalised top-15 across all batch_results
 
     assumptions: list[str]  # every default applied / broaden decision made, surfaced in the brief for honesty
 

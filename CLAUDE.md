@@ -165,20 +165,21 @@ talent-market-scout/
 - ✅ "Engineer, Texas" pauses & resumes; "Data Analyst, Bangalore" skips; double-vague → assumption
 
 ### Phase 2 — Search + tool loop + retry  (`tools-engineer`)
-- [ ] Adzuna client with tenacity (429/5xx/timeout), errors returned not raised
-- [ ] `@tool search_jobs`, compact return, full results cached
-- [ ] plan_search, agent ⇄ ToolNode with MAX_TOOL_CALLS guard
-- [ ] collect_and_dedupe (id, then title+company+city), relevance filter
-- [ ] route_volume + broaden_plan (variants → wider location + 60 days)
-- [ ] (optional) approve_plan interrupt
+- [x] Adzuna client with tenacity (429/5xx/timeout), errors returned not raised
+- [x] `@tool search_jobs`, compact return, full results cached
+- [x] plan_search, agent ⇄ ToolNode with MAX_TOOL_CALLS guard
+- [x] collect_and_dedupe (id, then title+company+city), relevance filter
+- [x] route_volume + broaden_plan (variants → wider location + 60 days)
+- [ ] (optional) approve_plan interrupt — skipped, optional and not needed for the core flow
 - ✅ ≥30 postings for clear case; niche role broadens twice and continues; network off ≠ crash
+  (all three verified directly by the main agent, mock mode, see PROGRESS.md)
 
 ### Phase 3 — Analysis  (`analysis-engineer`)
-- [ ] fixture of ~250 messy postings
-- [ ] salary normalisation; compute_stats (no LLM)
-- [ ] fan_out with Send → analyse_batch → merge_analysis; skill aliases; once-per-posting count
-- [ ] unit tests
-- ✅ 250-posting fixture runs without context/rate errors; tests pass
+- [x] fixture of ~250 messy postings
+- [x] salary normalisation; compute_stats (no LLM)
+- [x] fan_out with Send → analyse_batch → merge_analysis; skill aliases; once-per-posting count
+- [x] unit tests
+- ✅ 250-posting fixture runs without context/rate errors; tests pass (30 passed)
 
 ### Phase 4 — Brief  (`brief-writer`)
 - [ ] MarketBrief schemas; confidence computed in code

@@ -1,0 +1,526 @@
+{
+  "count": 1340,
+  "mean": 820000.0,
+  "results": [
+    {
+      "id": "da-0001",
+      "title": "Data Analyst",
+      "description": "Data Analyst role at Acme Analytics. Strong SQL and Excel skills required. Experience with Power BI dashboards a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-01T09:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0001",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": true,
+      "contract_time": "part_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Acme Analytics"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0002",
+      "title": "Senior Data Analyst",
+      "description": "Senior Data Analyst role at Bengaluru DataWorks. Must know Structured Query Language (SQL), Python and Tableau for reporting. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-02T09:01:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0002",
+      "salary_min": 458000,
+      "salary_max": 759000,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Bengaluru DataWorks"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0003",
+      "title": "Data Analyst II",
+      "description": "Data Analyst II role at Nexus Insights. Proficiency in MS Excel, PowerBI and basic statistics expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-03T09:02:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0003",
+      "salary_min": 466000,
+      "salary_max": 768000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Nexus Insights"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0004",
+      "title": "Junior Data Analyst",
+      "description": "Junior Data Analyst role at Prism Metrics. Looking for someone fluent in SQL, R programming and data visualisation tools. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-04T09:03:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0004",
+      "salary_min": 474000,
+      "salary_max": 777000,
+      "salary_is_predicted": 0,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Prism Metrics"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0005",
+      "title": "Business Data Analyst",
+      "description": "Business Data Analyst role at Clarity BI Solutions. Hands-on experience with Excel, SQL Server and Power-BI dashboards. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-05T09:04:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0005",
+      "salary_min": 482000,
+      "salary_max": 786000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Clarity BI Solutions"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0051",
+      "title": "Data Analyst II",
+      "description": "Data Analyst II role at Prism Metrics. Must know Structured Query Language (SQL), Python and Tableau for reporting. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-01T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0051",
+      "salary_min": 500000,
+      "salary_max": 820000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Prism Metrics"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0052",
+      "title": "Junior Data Analyst",
+      "description": "Junior Data Analyst role at Clarity BI Solutions. Proficiency in MS Excel, PowerBI and basic statistics expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-02T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0052",
+      "salary_min": 510000,
+      "salary_max": 830000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Clarity BI Solutions"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0053",
+      "title": "Business Data Analyst",
+      "description": "Business Data Analyst role at Quanta Research. Looking for someone fluent in SQL, R programming and data visualisation tools. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-03T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0053",
+      "salary_min": 520000,
+      "salary_max": 840000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Quanta Research"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0054",
+      "title": "Data Analyst - Reporting",
+      "description": "Data Analyst - Reporting role at Vertex Analytics. Hands-on experience with Excel, SQL Server and Power-BI dashboards. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-04T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0054",
+      "salary_min": 530000,
+      "salary_max": 850000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Vertex Analytics"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0055",
+      "title": "Data Analyst (SQL/Power BI)",
+      "description": "Data Analyst (SQL/Power BI) role at Bluepeak Data Labs. Strong SQL and Excel skills required. Experience with Power BI dashboards a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-05T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0055",
+      "salary_min": 540000,
+      "salary_max": 860000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Bluepeak Data Labs"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0056",
+      "title": "Data Analyst",
+      "description": "Data Analyst role at Silverline Consulting. Must know Structured Query Language (SQL), Python and Tableau for reporting. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-06T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0056",
+      "salary_min": 550000,
+      "salary_max": 870000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Silverline Consulting"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0057",
+      "title": "Senior Data Analyst",
+      "description": "Senior Data Analyst role at Orion Data Systems. Proficiency in MS Excel, PowerBI and basic statistics expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-07T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0057",
+      "salary_min": 560000,
+      "salary_max": 880000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Orion Data Systems"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0058",
+      "title": "Data Analyst II",
+      "description": "Data Analyst II role at Crestview Analytics. Looking for someone fluent in SQL, R programming and data visualisation tools. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-08T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0058",
+      "salary_min": 570000,
+      "salary_max": 890000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Crestview Analytics"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0059",
+      "title": "Junior Data Analyst",
+      "description": "Junior Data Analyst role at Meridian Metrics. Hands-on experience with Excel, SQL Server and Power-BI dashboards. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-09T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0059",
+      "salary_min": 580000,
+      "salary_max": 900000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Meridian Metrics"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0060",
+      "title": "Business Data Analyst",
+      "description": "Business Data Analyst role at Harborline Insights. Strong SQL and Excel skills required. Experience with Power BI dashboards a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-10T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0060",
+      "salary_min": 590000,
+      "salary_max": 910000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Harborline Insights"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0061",
+      "title": "Data Analyst - Reporting",
+      "description": "Data Analyst - Reporting role at Northstar Data Co. Must know Structured Query Language (SQL), Python and Tableau for reporting. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-01T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0061",
+      "salary_min": 600000,
+      "salary_max": 920000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Northstar Data Co"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0062",
+      "title": "Data Analyst (SQL/Power BI)",
+      "description": "Data Analyst (SQL/Power BI) role at Fernhill Analytics. Proficiency in MS Excel, PowerBI and basic statistics expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-02T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0062",
+      "salary_min": 610000,
+      "salary_max": 930000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Fernhill Analytics"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0063",
+      "title": "Data Analyst",
+      "description": "Data Analyst role at Acme Analytics. Looking for someone fluent in SQL, R programming and data visualisation tools. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-03T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0063",
+      "salary_min": 620000,
+      "salary_max": 940000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Acme Analytics"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0064",
+      "title": "Senior Data Analyst",
+      "description": "Senior Data Analyst role at Bengaluru DataWorks. Hands-on experience with Excel, SQL Server and Power-BI dashboards. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-04T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0064",
+      "salary_min": 630000,
+      "salary_max": 950000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Bengaluru DataWorks"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "da-0065",
+      "title": "Data Analyst II",
+      "description": "Data Analyst II role at Nexus Insights. Strong SQL and Excel skills required. Experience with Power BI dashboards a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-12-05T11:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/da-0065",
+      "salary_min": 640000,
+      "salary_max": 960000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Nexus Insights"
+      },
+      "location": {
+        "display_name": "Bangalore, Karnataka",
+        "area": [
+          "India",
+          "Karnataka",
+          "Bangalore"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    }
+  ]
+}

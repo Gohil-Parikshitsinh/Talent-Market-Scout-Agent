@@ -83,4 +83,55 @@ the exact links). Decision: keep working and committing locally every phase rega
 `git push` periodically; do not stop the run over this, since CLAUDE.md rule 5 says to log a
 blocker and move on rather than halt everything.
 
+## D7 — Phase 2: posting cache keyed by `thread_id`, not a new state field
+
+**Decision:** `tools.py` caches full fetched `Posting` lists per run under the graph's existing
+`configurable.thread_id` (read via a reserved `config: RunnableConfig` tool parameter that
+LangChain auto-injects and excludes from the model-visible tool schema), instead of adding a new
+`run_id` field to the frozen `AgentState`.
+
+**Why:** `thread_id` is already unique per CLI/Streamlit run and already threaded through every
+node automatically — reusing it keeps `state.py` untouched. Noted as a version-sensitive
+mechanism (verified against the installed langchain_core 1.9.4/langgraph 1.3.3); flagged in
+`tools.py`'s docstring in case a future library upgrade changes that injection behavior.
+
+## D8 — Phase 2: `fetch_attempts` increments on every collection pass, including the first
+
+**Decision:** `collect_and_dedupe` increments `fetch_attempts` every time it runs, not only on
+broaden passes. `route_volume` compares `fetch_attempts <= MAX_FETCH_RETRIES`, so the net effect
+is exactly `MAX_FETCH_RETRIES` (2) broaden passes before giving up — verified empirically with the
+niche-role fixture (broadens exactly twice, then continues with 3 postings and a note).
+
+## D9 — Phase 2: `MAX_TOOL_CALLS` bounds each search pass, not the whole run
+
+**Decision:** The agent⇄tools loop is bounded by `MAX_TOOL_CALLS` per pass; `broaden_plan` clears
+message history between passes (so the budget naturally resets), making a full run's tool-call
+ceiling `(MAX_FETCH_RETRIES + 1) * MAX_TOOL_CALLS` (≤ 24), not a single global cap of 8.
+
+**Why:** CLAUDE.md's "MAX_TOOL_CALLS guard" reads most naturally as bounding one fetch/search
+cycle (prevents one agent loop from spinning forever on one plan), while the separate, explicit
+`MAX_FETCH_RETRIES` cap already bounds how many times the whole cycle can repeat. Documented as an
+explicit, revisitable judgment call in `nodes/fetch.py`'s module docstring rather than left as a
+silent gap.
+
+## D10 — Phase 3: `salary_n`/`salary_disclosed_pct` always populated, even below threshold
+
+**Decision:** When `salary_n < SALARY_MIN_DISCLOSURES` (5), `compute_stats` nulls out
+`salary_median`/`salary_p25`/`salary_p75`/`currency`, but keeps `salary_n` and
+`salary_disclosed_pct` as real numbers (not None).
+
+**Why:** Those two fields are the *evidence* for why pay couldn't be summarised — the brief needs
+to be able to say "only 3 of 40 postings disclosed pay" rather than just silently omitting salary.
+CLAUDE.md's "set salary fields to None" is read as the derived-statistic fields, not the raw counts.
+
+## D11 — Phase 3: `fan_out` dispatches one empty batch on zero postings, never `[]`
+
+**Decision:** When there are zero postings, `fan_out` still issues exactly one `Send` with an
+empty batch, rather than returning `[]`.
+
+**Why:** A LangGraph conditional edge returning `[]` has no mechanism to "skip forward" — it would
+silently dead-end that branch before `merge_analysis`/`write_brief`/`render` ever ran. One
+empty-batch dispatch keeps the graph always reaching the end, which matters for the "very few
+postings" and "API down" edge cases CLAUDE.md requires handling gracefully.
+
 (Further decisions appended below as phases proceed.)

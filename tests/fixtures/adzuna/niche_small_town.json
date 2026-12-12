@@ -1,0 +1,84 @@
+{
+  "count": 3,
+  "mean": 68000.0,
+  "results": [
+    {
+      "id": "ni-0001",
+      "title": "Welding Inspector",
+      "description": "Welding Inspector role at Front Range Inspection Co. AWS CWI certification required; pipeline welding inspection. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-05T08:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ni-0001",
+      "salary_min": 58000,
+      "salary_max": 72000,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Front Range Inspection Co"
+      },
+      "location": {
+        "display_name": "Loveland, CO",
+        "area": [
+          "US",
+          "Colorado",
+          "Loveland"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ni-0002",
+      "title": "Welding Quality Inspector",
+      "description": "Welding Quality Inspector role at Rocky Mountain Fabricators. Quality inspection of structural steel welds on-site. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-10T08:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ni-0002",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": 0,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Rocky Mountain Fabricators"
+      },
+      "location": {
+        "display_name": "Loveland, CO",
+        "area": [
+          "US",
+          "Colorado",
+          "Loveland"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    },
+    {
+      "id": "ni-0003",
+      "title": "NDT Welding Inspector",
+      "description": "NDT Welding Inspector role at Front Range Inspection Co. Non-destructive testing and weld inspection, travel required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-20T08:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/ni-0003",
+      "salary_min": 60000,
+      "salary_max": 75000,
+      "salary_is_predicted": true,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Front Range Inspection Co"
+      },
+      "location": {
+        "display_name": "Loveland, CO",
+        "area": [
+          "US",
+          "Colorado",
+          "Loveland"
+        ]
+      },
+      "category": {
+        "label": "Engineering Jobs"
+      }
+    }
+  ]
+}
