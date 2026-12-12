@@ -194,4 +194,55 @@ already used `while`), verified directly: the zero-postings case now produces ex
 and no exception. Fixed by the main agent directly (one-line, clearly diagnosed by qa-tester with
 exact file/line) rather than re-delegating back to graph-architect for a trivial change.
 
+## D18 — Phase 6: `build_graph(store=None)` keeps every existing caller unchanged
+
+**Decision:** `graph.py::build_graph` gained an optional `store: Optional[BaseStore] = None`
+parameter, defaulting to a fresh `InMemoryStore()` per call when omitted — so `cli.py` and all 67
+existing tests, which call `build_graph()` with no arguments, behave exactly as before. `app.py`
+passes its own process-wide cached store explicitly so prefs persist across requests in the same
+Streamlit session/process.
+
+**Why:** Adding a required new argument to a function already used everywhere would be a
+needless breaking change for a Phase-6 "extra"; defaulting it keeps Phases 1-5 untouched.
+
+## D19 — Phase 6: country/currency prefs keyed by `user_id`, applied only when unspecified
+
+**Decision:** `nodes/intake.py` reads/writes a pref under namespace `("scout_prefs",)`, key =
+`configurable.user_id` (falling back to the literal `"default"` for any caller that doesn't set
+one, e.g. `cli.py`/tests). It fills `country`/`currency` from the stored pref only when the
+current request's parse didn't already produce one — never overrides an explicit value — then
+always re-saves whatever the request ended up with.
+
+**Why:** This directly matches CLAUDE.md's "InMemoryStore for currency/country prefs" scope
+without inventing a bigger preferences system; it also means a remembered country can resolve an
+otherwise location-ambiguous request without an extra clarify round, which was verified directly
+(two requests, same `user_id`/store, different `thread_id`: the second picked up the first's
+country and skipped the interrupt it would otherwise have needed).
+
+## D20 — Phase 6: graph diagram ships as Mermaid text only, not PNG
+
+**Decision:** `scripts/export_graph.py` always writes `docs/graph.mmd` (real Mermaid text from the
+compiled graph), then makes exactly one bounded attempt at `draw_mermaid_png()` before falling
+back — no retry loop, since this environment's network allowlist doesn't include `mermaid.ink`
+(confirmed: proxy returns `403 connect_rejected`) and no local Graphviz/mermaid-cli is installed.
+
+**Why:** Burning time retrying a request this environment will never allow through wastes effort;
+the `.mmd` text is still a complete, accurate, real diagram the human owner (or a future session
+with network access or a local renderer) can turn into a PNG with the same script, one command.
+
+## D21 — Main agent fix: namespaced Streamlit clarify-answer widget keys by round
+
+**Issue (reported by the Phase 6 subagent as an open caveat, not a bug it needed to fix):** `app.py`'s
+clarify-answer `st.text_input` widgets reused keys `clarify_0`, `clarify_1`, ... across every
+clarify round; Streamlit keeps a widget's typed value across reruns under the same key, so a
+second clarify round's input could start pre-filled with the first round's typed answer even
+though the *question* at that index differs between rounds. Cosmetic (the user can always retype),
+but confusing in a live demo.
+
+**Fix:** Added `st.session_state.clarify_round` (an int bumped every time new clarify questions
+are stored, reset to 0 on a brand-new request) and namespaced the widget keys as
+`clarify_{round}_{i}`, so each round gets fresh, non-colliding widgets. Verified `app.py` still
+parses and `pytest -q` remains green (67 passed) after the change. Applied directly by the main
+agent since it was a small, well-isolated, already-diagnosed fix in a file I was reviewing anyway.
+
 (Further decisions appended below as phases proceed.)

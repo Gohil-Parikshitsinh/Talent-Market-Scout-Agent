@@ -24,12 +24,15 @@ a string, one per analyse_batch dispatch.
 """
 
 import logging
+from typing import Optional
 
 from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import MemorySaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.graph import END, START, StateGraph
 from langgraph.prebuilt import ToolNode
+from langgraph.store.base import BaseStore
+from langgraph.store.memory import InMemoryStore
 
 from . import config
 from .nodes.analyse import analyse_batch, fan_out, merge_analysis
@@ -136,9 +139,23 @@ def render(state: AgentState) -> dict:
     return {}
 
 
-def build_graph():
+def build_graph(store: Optional[BaseStore] = None):
     """Compile the graph with a MemorySaver checkpointer so pause/resume works
-    on a single `thread_id` across separate `.stream()`/`.invoke()` calls."""
+    on a single `thread_id` across separate `.stream()`/`.invoke()` calls.
+
+    `store` (Phase 6 extra, CLAUDE.md §6): a LangGraph `BaseStore` is a
+    cross-thread key-value store, separate from the per-thread `MemorySaver`
+    checkpointer above — it's how `nodes/intake.py` remembers a user's last
+    country/currency *across* separate requests (separate `thread_id`s),
+    which a checkpointer alone can't do (it's scoped to one thread_id).
+    Defaults to a fresh `InMemoryStore()` when not given, so every existing
+    caller (`cli.py`, every test, this function's own previous no-arg
+    signature) keeps working unchanged — only `app.py` passes its own
+    process-wide store explicitly, so prefs persist across Streamlit reruns.
+    """
+    if store is None:
+        store = InMemoryStore()
+
     graph = StateGraph(AgentState)
 
     graph.add_node("intake", intake)
@@ -207,4 +224,4 @@ def build_graph():
             MarketBrief, Insight, Recommendations, Outlook, RunNotes,
         ]
     )
-    return graph.compile(checkpointer=MemorySaver(serde=serde))
+    return graph.compile(checkpointer=MemorySaver(serde=serde), store=store)

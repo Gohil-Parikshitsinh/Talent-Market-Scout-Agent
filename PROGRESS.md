@@ -138,6 +138,36 @@ fresh-clone+check_keys verification remain for the human owner (see final sectio
 
 Key decisions recorded in DECISIONS.md: D16 (pytest.ini fix), D17 (mock filler bug + fix).
 
+### Phase 6 — Extras (graph-architect) — ✅ DONE (deployment skipped as instructed)
+Files: `app.py` (new, Streamlit UI), `src/scout/graph.py` (`build_graph(store=None)`),
+`src/scout/nodes/intake.py` (reads/writes country+currency pref via InMemoryStore),
+`scripts/export_graph.py` (new), `docs/graph.mmd` (new, generated).
+
+Verified myself:
+- `pytest -q` → 67 passed, confirming `build_graph()` with no args (used by `cli.py` and every
+  existing test) is unaffected by the new optional `store` parameter.
+- `app.py` parses cleanly (`ast.parse`); subagent additionally verified `streamlit run app.py
+  --server.headless true` starts and serves HTTP 200, and unit-verified the invoke/interrupt/resume
+  branching logic directly (no browser available in this environment — honestly flagged as not
+  click-tested, logic-tested only).
+- `docs/graph.mmd` exists and matches CLAUDE.md §3's architecture diagram exactly (real compiled
+  graph, not hand-drawn). No PNG: `mermaid.ink` isn't in this environment's network allowlist and
+  no local renderer is installed — `scripts/export_graph.py` tries once, falls back immediately
+  (no wasted retries). Human owner can run it again later with network access or a local
+  Graphviz/mermaid-cli install.
+- Pref store: confirmed directly (small script) that a country/currency learned from one request
+  gets applied to a second request in the same process/user_id, resolving what would otherwise be
+  an ambiguous-location clarify question.
+
+**Fixed directly by me (main agent)**: a cosmetic Streamlit bug the subagent flagged but didn't
+fix (not required to) — clarify-answer text input widgets reused the same key across rounds, so a
+second clarify round's input field could show the first round's typed text. Added a
+`clarify_round` counter and namespaced the widget keys by it. Verified `app.py` still parses and
+`pytest -q` stays green after the change. Recorded as D21 in DECISIONS.md.
+
+Key decisions recorded in DECISIONS.md: D18 (build_graph store param, backward compatible), D19
+(pref keying/application rule), D20 (diagram as .mmd text, network-constrained), D21 (clarify key fix).
+
 (Sections below filled in as each phase completes.)
 
 ## Blocked

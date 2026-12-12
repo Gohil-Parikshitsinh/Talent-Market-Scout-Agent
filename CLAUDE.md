@@ -193,10 +193,14 @@ talent-market-scout/
 - ✅ `pytest` green (67 passed; bare `pytest` and `python -m pytest` both work via `pytest.ini`)
 
 ### Phase 6 — Extras
-- [ ] Streamlit UI with pause handling
-- [ ] InMemoryStore for currency/country prefs
+- [x] Streamlit UI with pause handling (`app.py`)
+- [x] InMemoryStore for currency/country prefs
 - [ ] deploy to Streamlit Community Cloud — **skipped per overnight-run instructions**
-- [ ] export graph diagram (mermaid PNG)
+- [x] export graph diagram — **`docs/graph.mmd` (Mermaid text) only**: this environment's network
+      doesn't allow `mermaid.ink` (the PNG renderer LangGraph calls out to) and no local
+      Mermaid/Graphviz renderer is installed; `scripts/export_graph.py` tries the PNG once, falls
+      back immediately. Human owner can run it again with network access or a local renderer to
+      get `docs/graph.png`.
 
 ### Phase 7 — Deliverables  (`qa-tester`, `docs-writer`)
 - [x] samples/_mock/clear_data_analyst_bangalore/ (mock mode, not real keys — see note below)
