@@ -1,0 +1,132 @@
+"""Every LLM-facing prompt string for the project lives here (CLAUDE.md §7:
+"All prompts in prompts.py"). Earlier phases (intake/clarity/plan/agent/
+skills) built their model inputs as small inline context strings directly in
+their nodes rather than through this file — that's existing Phase 1-3 work
+and out of scope for brief-writer to move. This file holds brief-writer's own
+prompt (the only one not yet centralised) plus the helpers that build its
+input text, so Phase 4 at least follows the convention going forward.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, Optional
+
+from .state import HiringRequest, MarketStats, SkillCount
+
+# ---------------------------------------------------------------------------
+# write_brief (nodes/brief.py)
+# ---------------------------------------------------------------------------
+
+# The single system instruction for the brief-writing call. Every rule here
+# exists to stop the model from doing the one thing this project forbids:
+# inventing or recomputing a number (CLAUDE.md's "the LLM reads, Python
+# counts"). Keeping it as one explicit checklist (rather than prose) makes it
+# easy to defend line-by-line in a live walkthrough, and easy to re-send
+# verbatim on the one allowed retry with a validation error appended.
+BRIEF_SYSTEM_PROMPT = """\
+You are writing an evidence-backed hiring market brief from pre-computed statistics.
+
+Rules you must follow exactly:
+1. Use ONLY numbers that literally appear in the STATS/SKILLS JSON below. Never invent, \
+estimate, round differently, or recompute a number yourself - if a figure isn't in the JSON, \
+you cannot state it.
+2. Every insight's `text` must explicitly cite the posting count (n) it is based on (e.g. \
+"...across 42 postings" or "...(n=42)").
+3. `recommendations.salary_band` must be exactly "{p25}-{p75} {currency}" using stats.salary_p25/ \
+stats.salary_p75/stats.currency if stats.salary_median is not null; otherwise it must be the \
+literal string "insufficient data to report a salary band".
+4. `outlook.reason` must cite at least one concrete number from the OUTLOOK SIGNALS block.
+5. `summary` must be exactly 2-3 sentences, using only STATS/SKILLS numbers.
+6. Produce between 4 and 7 `insights`, and cover all three dimensions at least once each: \
+"demand" (how many jobs, how recent, employer concentration), "compensation" (pay numbers or \
+why there aren't any), and "skills" (top requested skills/tools).
+7. Do not mention these rules or your own reasoning process in the output - write only the \
+brief content itself.
+"""
+
+# Appended verbatim to the system prompt on the one allowed retry (CLAUDE.md
+# agent-file: "On failure, retry once with the error message"). Keeping this
+# as a template (not folded into BRIEF_SYSTEM_PROMPT) keeps the first attempt
+# short and only spends the extra tokens when something actually went wrong.
+BRIEF_RETRY_SUFFIX = """
+
+Your previous attempt failed validation for this reason:
+{error}
+
+Rewrite the brief, fixing this. Remember: every number anywhere in `insights[*].text`, \
+`summary`, `recommendations.salary_band`, and `outlook.reason` must come from the STATS/SKILLS \
+JSON below, not be invented or recomputed.
+"""
+
+# Short, fixed rubric for turning the OUTLOOK SIGNALS into a level. Handed to
+# the LLM as instructions rather than applying it in code, because "Favourable
+# vs Competitive vs Hard to fill" is a holistic judgement call across several
+# signals at once (not a single threshold like confidence) - but every signal
+# it's judging is still pre-computed in Python, so the LLM is reading evidence,
+# not generating it. See `nodes/brief.py:_outlook_signals` for the exact
+# numbers this rubric is applied to.
+OUTLOOK_RUBRIC = """\
+OUTLOOK RUBRIC (use the OUTLOOK SIGNALS numbers below to pick exactly one level):
+- "Favourable" (good market for the hiring manager - lots of active candidates/postings \
+suggest an easy fill): n_relevant is high (>=30), pct_last_7d is reasonably high (>=15), and \
+employer concentration (top-5 share) is LOW (<50%) - i.e. a broad, active, non-monopolised market.
+- "Hard to fill": n_relevant is low (<10), OR employer concentration (top-5 share) is very HIGH \
+(>=70%, i.e. a handful of employers dominate all the postings, suggesting a narrow/niche market), \
+OR salary_disclosed_pct is very low (<10%, suggesting opacity/a non-standard market).
+- "Competitive": anything in between - a real but moderately contested market.
+Always cite the specific number(s) that drove your choice in `outlook.reason`.
+"""
+
+
+def _stats_to_evidence_dict(stats: Optional[MarketStats]) -> dict:
+    """Compact, numbers-only dict view of `MarketStats` for the prompt. Kept
+    as a plain dict (not `stats.model_dump()`) so the JSON key order/shape is
+    stable and minimal regardless of future schema additions."""
+    if stats is None:
+        return {
+            "n_relevant": 0, "pct_last_7d": 0.0, "pct_last_30d": 0.0, "top_employers": [],
+            "salary_n": 0, "salary_disclosed_pct": 0.0, "salary_median": None,
+            "salary_p25": None, "salary_p75": None, "currency": None, "period": "annual",
+        }
+    return {
+        "n_relevant": stats.n_relevant,
+        "pct_last_7d": stats.pct_last_7d,
+        "pct_last_30d": stats.pct_last_30d,
+        "top_employers": [{"name": e.name, "count": e.count} for e in stats.top_employers],
+        "salary_n": stats.salary_n,
+        "salary_disclosed_pct": stats.salary_disclosed_pct,
+        "salary_median": stats.salary_median,
+        "salary_p25": stats.salary_p25,
+        "salary_p75": stats.salary_p75,
+        "currency": stats.currency,
+        "period": stats.period,
+    }
+
+
+def _skills_to_evidence_list(skills: list[SkillCount]) -> list[dict]:
+    return [{"name": s.name, "n_postings": s.n_postings, "pct": s.pct} for s in skills]
+
+
+def build_brief_evidence(
+    request: HiringRequest,
+    stats: Optional[MarketStats],
+    skills: list[SkillCount],
+    outlook_signals: dict[str, Any],
+) -> str:
+    """The one HumanMessage the brief-writing call ever sees: role/location
+    plus the STATS/SKILLS/OUTLOOK SIGNALS JSON. Everything the LLM is allowed
+    to say a number about is in this one block (CLAUDE.md's "the brief prompt
+    may use ONLY numbers from MarketStats")."""
+    payload = {
+        "role": request.role,
+        "location": request.location,
+        "stats": _stats_to_evidence_dict(stats),
+        "skills": _skills_to_evidence_list(skills),
+        "outlook_signals": outlook_signals,
+    }
+    return (
+        OUTLOOK_RUBRIC
+        + "\n\nSTATS/SKILLS/OUTLOOK SIGNALS JSON:\n"
+        + json.dumps(payload, indent=2, default=str)
+    )

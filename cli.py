@@ -19,6 +19,7 @@ from pathlib import Path
 from langgraph.types import Command
 
 from src.scout.graph import build_graph
+from src.scout.render import save_brief
 
 
 def _ask_questions(questions: list[str]) -> dict:
@@ -71,7 +72,11 @@ def save_run(raw_input: str, state: dict) -> Path:
     (out_dir / "run.json").write_text(json.dumps(payload, indent=2, default=_json_default))
 
     if brief is not None:
-        (out_dir / "brief.json").write_text(json.dumps(brief, indent=2, default=_json_default))
+        # Phase 4 (brief-writer): write the authoritative brief.json (via
+        # MarketBrief.model_dump_json, not the generic `_json_default` dump
+        # above which is only for run.json's mixed bag of models) plus the
+        # Markdown rendering, into the same `runs/<timestamp>/` directory.
+        save_brief(brief, out_dir)
 
     return out_dir
 

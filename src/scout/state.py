@@ -15,12 +15,18 @@ violation of the freeze.
 
 Phase 3 (analysis-engineer) update: `MarketStats`, `PostingSkills`,
 `SkillBatch`, `SkillCount` added below and `stats`/`batch_results`/`skills`
-tightened accordingly. `brief` (MarketBrief, Phase 4/brief-writer) is still
-`Any` pending that phase.
+tightened accordingly.
+
+Phase 4 (brief-writer) update: `brief` tightened from `Any` to
+`Optional[MarketBrief]`. `MarketBrief` (and its nested `Insight`/
+`Recommendations`/`Outlook`/`RunNotes`) live in `schemas.py`, not here, since
+they're brief-writer's own output schema, not an intermediate state model —
+imported at the bottom of this file to avoid a circular import (`schemas.py`
+imports `QA` from this module).
 """
 
 import operator
-from typing import Annotated, Any, Literal, Optional
+from typing import TYPE_CHECKING, Annotated, Literal, Optional
 
 from langgraph.graph.message import add_messages
 from pydantic import BaseModel, Field
@@ -199,4 +205,21 @@ class AgentState(TypedDict):
 
     assumptions: list[str]  # every default applied / broaden decision made, surfaced in the brief for honesty
 
-    brief: Optional[Any]  # MarketBrief (brief-writer, Phase 4), the final structured output
+    brief: Optional["MarketBrief"]  # final structured output (schemas.py); string forward-ref, see import at bottom
+
+
+if TYPE_CHECKING:
+    # Only for static type checkers; the real (runtime) binding that lets
+    # `get_type_hints`/langgraph resolve the "MarketBrief" forward reference
+    # above is the plain import at the very bottom of this file.
+    from .schemas import MarketBrief
+
+# Runtime import of MarketBrief, deliberately placed here (end of file, after
+# every model `schemas.py` itself imports from this module — HiringRequest,
+# QA, etc. — is already defined). `schemas.py` does `from .state import QA` at
+# its top; since this module is already present (partially initialised) in
+# `sys.modules` by the time we reach this line, that import succeeds instead
+# of deadlocking, and this binds the module-global name `MarketBrief` that the
+# AgentState TypedDict's string annotation above needs once something (e.g.
+# `StateGraph(AgentState)` in graph.py) calls `get_type_hints` on it.
+from .schemas import MarketBrief  # noqa: E402  (intentional: see docstring/comment above)

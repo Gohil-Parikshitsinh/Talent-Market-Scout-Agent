@@ -134,4 +134,42 @@ silently dead-end that branch before `merge_analysis`/`write_brief`/`render` eve
 empty-batch dispatch keeps the graph always reaching the end, which matters for the "very few
 postings" and "API down" edge cases CLAUDE.md requires handling gracefully.
 
+## D12 — Phase 4: outlook rubric (encoded identically for the LLM prompt and the no-LLM fallback)
+
+**Decision:** Hiring outlook is: **Favourable** when `n_relevant≥30` AND `pct_last_7d≥15` AND
+top-5 employer share `<50%`; **Hard to fill** when `n_relevant<10` OR top-5 share `≥70%` OR
+`salary_disclosed_pct<10%`; else **Competitive**. The same rubric is written out in
+`prompts.OUTLOOK_RUBRIC` (for the live LLM) and reimplemented as a Python `if`-chain in
+`nodes/brief._template_outlook` (for the no-LLM template fallback) — kept in sync by hand since a
+prompt-text rubric and a code rubric can't share one source of truth.
+
+**Why:** A market is easy to hire into when postings are plentiful, active, and not concentrated
+in a few employers; it's hard when postings are scarce, dominated by very few employers (a niche
+market), or so opaque on pay that something unusual is likely going on. Simple, explainable,
+defensible in an interview.
+
+## D13 — Phase 4: number-validation only scans `insight.text`, with a small structural-label allowlist
+
+**Decision:** The "every number traces to evidence" check scans only each `Insight.text` (not
+`summary`/`recommendations`/`outlook.reason`), matching the agent spec's literal wording. A small
+fixed allowlist of structural-label numbers (7, 25, 30, 50, 75, 100 — things like "last 7 days" or
+"P75") is excluded from the check so standard phrasing doesn't false-positive as an invented
+number. On failure: retry once with the validation error appended to the prompt; still-failing →
+deterministic template brief, built straight from `MarketStats`/`SkillCount`, no LLM, never crashes.
+
+## D14 — Phase 4: `state.py` circular import between `schemas.py` and `state.py`
+
+**Decision:** `state.py`'s `brief` field is `Optional["MarketBrief"]` (string forward-ref), with a
+runtime import of `schemas.MarketBrief` placed at the bottom of `state.py`, since `schemas.py`
+needs to import `QA` from `state.py`. Verified `StateGraph(AgentState)` still compiles correctly
+with this resolution order.
+
+## D15 — Known test-runner quirk: use `python -m pytest`, not bare `pytest`
+
+**Noted (not yet fixed):** bare `pytest` fails because the repo root isn't automatically on
+`sys.path`, so `tests/conftest.py`'s `from src.scout import config` fails to import. `python -m
+pytest` (which puts cwd on `sys.path`) works fine and is what every phase has verified with so far.
+Left for qa-tester (Phase 5) to decide whether a `pyproject.toml`/`pytest.ini` `pythonpath` setting
+is worth adding, since it's a one-line convenience fix, not a correctness bug.
+
 (Further decisions appended below as phases proceed.)

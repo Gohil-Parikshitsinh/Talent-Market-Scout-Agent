@@ -182,11 +182,11 @@ talent-market-scout/
 - ✅ 250-posting fixture runs without context/rate errors; tests pass (30 passed)
 
 ### Phase 4 — Brief  (`brief-writer`)
-- [ ] MarketBrief schemas; confidence computed in code
-- [ ] write_brief via with_structured_output; RunNotes filled from state
-- [ ] number-validation check → retry once → template fallback
-- [ ] render.py → brief.md
-- ✅ both samples produce JSON + MD; all numbers match stats
+- [x] MarketBrief schemas; confidence computed in code
+- [x] write_brief via with_structured_output; RunNotes filled from state
+- [x] number-validation check → retry once → template fallback
+- [x] render.py → brief.md
+- ✅ both samples produce JSON + MD; all numbers match stats (verified directly by main agent)
 
 ### Phase 5 — Robustness  (`qa-tester`)
 - [ ] tests for each edge case + each router

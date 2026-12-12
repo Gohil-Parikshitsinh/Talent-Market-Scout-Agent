@@ -51,6 +51,7 @@ queue and returns them as `AIMessage.tool_calls`. Usage from Phase 2 code
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import types as _types
@@ -274,6 +275,114 @@ def _fill_search_plan(raw_text: str) -> dict:
     }
 
 
+_BRIEF_EVIDENCE_MARKER = "STATS/SKILLS/OUTLOOK SIGNALS JSON:\n"
+
+
+def _fill_market_brief(raw_text: str) -> dict:
+    """write_brief()'s mock: parse the STATS/SKILLS/OUTLOOK SIGNALS JSON that
+    `prompts.build_brief_evidence` embedded in the prompt, and compose a
+    small, realistic `MarketBrief` that actually *cites real evidence
+    numbers* (rather than the generic empty-string/0/[] a schema with no
+    special filler would get). This lets Phase 4's own number-validation
+    check (`nodes/brief.py:_validate_insights`) exercise a believable,
+    normally-passing case offline, instead of only ever seeing content-free
+    placeholders. `nodes/brief.py` overwrites `confidence`/`n_postings`/
+    `run_notes`/`generated_at` afterwards regardless, so this filler doesn't
+    need to get those exactly right — only non-invented numbers in `text`.
+    """
+    idx = raw_text.find(_BRIEF_EVIDENCE_MARKER)
+    if idx == -1:
+        return {}
+    try:
+        payload = json.loads(raw_text[idx + len(_BRIEF_EVIDENCE_MARKER):])
+    except (ValueError, TypeError):
+        return {}
+
+    stats = payload.get("stats", {}) or {}
+    skills = payload.get("skills", []) or []
+    signals = payload.get("outlook_signals", {}) or {}
+    role = payload.get("role", "") or ""
+    location = payload.get("location", "") or ""
+
+    n_relevant = stats.get("n_relevant", 0) or 0
+    pct_7d = stats.get("pct_last_7d", 0.0) or 0.0
+    salary_n = stats.get("salary_n", 0) or 0
+    salary_median = stats.get("salary_median")
+    currency = stats.get("currency")
+
+    insights = [
+        {
+            "dimension": "demand",
+            "text": f"{n_relevant} relevant postings were found, with {pct_7d}% posted in the last 7 days (n={n_relevant}).",
+            "confidence": "High",
+            "n_postings": n_relevant,
+        },
+        {
+            "dimension": "compensation",
+            "text": (
+                f"Disclosed salaries have a median of {salary_median} {currency}, based on "
+                f"{salary_n} postings (n={salary_n})."
+                if salary_median is not None
+                else f"Only {salary_n} posting(s) disclosed pay, too few to report a salary band (n={salary_n})."
+            ),
+            "confidence": "Medium",
+            "n_postings": salary_n,
+        },
+    ]
+    for s in skills[:2]:
+        insights.append(
+            {
+                "dimension": "skills",
+                "text": f"{s.get('name')} was mentioned in {s.get('n_postings')} postings ({s.get('pct')}%) (n={s.get('n_postings')}).",
+                "confidence": "Medium",
+                "n_postings": s.get("n_postings", 0),
+            }
+        )
+    if len(insights) < 4:
+        insights.append(
+            {
+                "dimension": "demand",
+                "text": f"{n_relevant} relevant postings underpin this brief (n={n_relevant}).",
+                "confidence": "Low",
+                "n_postings": n_relevant,
+            }
+        )
+
+    salary_band = (
+        f"{stats.get('salary_p25')}-{stats.get('salary_p75')} {currency}"
+        if salary_median is not None
+        else "insufficient data to report a salary band"
+    )
+    top5_share = signals.get("employer_concentration_pct", 0) or 0
+    disclosed_pct = stats.get("salary_disclosed_pct", 0) or 0
+    if n_relevant >= 30 and pct_7d >= 15 and top5_share < 50:
+        level = "Favourable"
+    elif n_relevant < 10 or top5_share >= 70 or disclosed_pct < 10:
+        level = "Hard to fill"
+    else:
+        level = "Competitive"
+
+    return {
+        "role": role,
+        "location": location,
+        "summary": (
+            f"{n_relevant} relevant postings were found for {role} in {location}, with {pct_7d}% "
+            f"posted in the last 7 days."
+        ),
+        "insights": insights,
+        "recommendations": {
+            "job_title": role,
+            "salary_band": salary_band,
+            "top_skills": [s.get("name") for s in skills[:5]],
+        },
+        "outlook": {
+            "level": level,
+            "reason": f"n_relevant={n_relevant}, top-5 employer share={top5_share}%.",
+        },
+        "generated_at": "2026-01-01T00:00:00+00:00",
+    }
+
+
 # Registry of per-schema heuristics; unregistered schemas fall through to
 # `_generic_default` field-by-field (see module docstring).
 _SPECIAL_FILLERS = {
@@ -281,6 +390,7 @@ _SPECIAL_FILLERS = {
     "ClarityCheck": _fill_clarity_check,
     "SearchPlan": _fill_search_plan,
     "SkillBatch": _fill_skill_batch,
+    "MarketBrief": _fill_market_brief,
 }
 
 

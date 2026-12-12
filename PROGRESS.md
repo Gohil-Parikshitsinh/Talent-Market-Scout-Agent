@@ -75,6 +75,34 @@ Verified myself:
 Key decisions recorded in DECISIONS.md: D10 (salary_n always populated), D11 (fan_out empty-batch
 dispatch).
 
+### Phase 4 — Brief (brief-writer) — ✅ DONE
+Files: `src/scout/schemas.py` (Insight/Recommendations/Outlook/RunNotes/MarketBrief, `confidence_for`),
+`src/scout/prompts.py` (brief system prompt, outlook rubric, evidence builder), `src/scout/nodes/brief.py`
+(`write_brief`: evidence → structured call → number validation → retry once → template fallback;
+run_notes filled from state; confidence/n always overwritten post-generation), `src/scout/render.py`
+(`render_brief` → Markdown, `save_brief` → brief.json + brief.md), `src/scout/state.py` (brief now
+typed `Optional[MarketBrief]`), `src/scout/graph.py` (real `write_brief`/`render` nodes), `src/scout/llm.py`
+(`_SPECIAL_FILLERS["MarketBrief"]`), `cli.py` (one-line wiring to `render.save_brief`).
+
+Verified myself, end-to-end through the real CLI (not just the subagent's word):
+- `python cli.py "Data Analyst, Bangalore"` → `runs/<ts>/brief.json` + `brief.md` written; inspected
+  both directly. 4 insights covering demand/compensation/skills, confidence High/Medium correctly
+  matching n=60/17/49/36 against the 30/10 thresholds, salary band "700000.0-863500.0 INR", outlook
+  "Competitive" with a cited n_relevant/employer-share reason. Every number in every insight traces
+  to `stats`/`skills`.
+- `pytest -q` (via `python -m pytest`) → 30 passed, unchanged (Phase 4 adds no new test files —
+  qa-tester's job in Phase 5).
+- Niche case ("Welding Inspector, Loveland") → broadens twice as before, outlook correctly
+  "Hard to fill" (n=3, 100% employer concentration), salary band "insufficient data".
+- Forced-LLM-failure fallback → deterministic template brief, no crash (subagent's own verification;
+  spot-checked the rubric/validation code by reading it).
+
+Key decisions recorded in DECISIONS.md: D12 (outlook rubric, two code paths one rubric), D13
+(number-validation scope + structural-label allowlist), D14 (schemas/state circular import fix),
+D15 (noted: use `python -m pytest`, not bare `pytest` — left for qa-tester to decide on a fix).
+
+Pipeline is now fully wired end-to-end, Phases 1-4, in mock mode, with no stub nodes remaining.
+
 (Sections below filled in as each phase completes.)
 
 ## Blocked

@@ -9,8 +9,12 @@ Phase 3 (analysis-engineer) replaced the compute_stats/fan_out_analyse/
 merge_analysis stubs with real nodes: compute_stats -> (fan_out router,
 Send-based) -> analyse_batch (xN, parallel) -> merge_analysis. Phase 2
 (tools-engineer) replaced `agent`/`collect_and_dedupe` with the real
-agent<->tools search loop below. `write_brief`, `render` (Phase 4) are still
-stubs.
+agent<->tools search loop below. Phase 4 (brief-writer) replaced the
+`write_brief`/`render` stubs: `write_brief` (structured-output MarketBrief,
+with number-validation retry + deterministic template fallback) lives in
+`nodes/brief.py`; `render` is the small terminal no-op node defined below
+(actual `brief.json`/`brief.md` writing is a caller concern — see `render()`'s
+own docstring and `cli.py::save_run`).
 
 Routers return string literals matching edge names (CLAUDE.md §7) and are the
 only place allowed to decide "what happens next" — nodes never do. The one
@@ -29,11 +33,13 @@ from langgraph.prebuilt import ToolNode
 
 from . import config
 from .nodes.analyse import analyse_batch, fan_out, merge_analysis
+from .nodes.brief import write_brief
 from .nodes.clarify import assess_clarity, clarify
 from .nodes.fetch import agent, broaden_plan, collect_and_dedupe
 from .nodes.intake import intake
 from .nodes.plan import plan_search
 from .nodes.stats import compute_stats
+from .schemas import Insight, MarketBrief, Outlook, Recommendations, RunNotes
 from .state import (
     AgentState,
     ClarityCheck,
@@ -117,13 +123,16 @@ def route_volume(state: AgentState) -> str:
     return "compute_stats"
 
 
-def write_brief_stub(state: AgentState) -> dict:
-    """Placeholder for the structured-output MarketBrief write-up (brief-writer, Phase 4)."""
-    return {}
-
-
-def render_stub(state: AgentState) -> dict:
-    """Placeholder for MarketBrief -> brief.md rendering (brief-writer, Phase 4)."""
+def render(state: AgentState) -> dict:
+    """CLAUDE.md §3's final `render` node: terminal, no further state to
+    change (`write_brief` already set `brief`). Deliberately does *not* write
+    `brief.json`/`brief.md` to disk itself — this node has no concept of "the
+    output directory for this run" (that's a caller concern: `cli.py` picks
+    `runs/<timestamp>/`, a test picks a scratch dir, `app.py` might not write
+    to disk at all). Callers that want files on disk call
+    `render.save_brief(final_state["brief"], out_dir)` themselves once the
+    graph reaches END (see `cli.py::save_run`), reusing exactly the same
+    `render_brief()` Markdown this node's name refers to."""
     return {}
 
 
@@ -140,7 +149,8 @@ def build_graph():
 
     # Phase 2 (tools-engineer): agent<->tools search loop, dedupe, broaden.
     # Phase 3 (analysis-engineer) owns compute_stats/analyse_batch/merge_analysis
-    # below; Phase 4 (brief-writer) still owns write_brief/render as stubs.
+    # below; Phase 4 (brief-writer) owns write_brief (nodes/brief.py) and the
+    # `render` node defined just above.
     graph.add_node("agent", agent)
     graph.add_node("tools", ToolNode([search_jobs]))
     graph.add_node("collect_and_dedupe", collect_and_dedupe)
@@ -148,8 +158,8 @@ def build_graph():
     graph.add_node("compute_stats", compute_stats)
     graph.add_node("analyse_batch", analyse_batch)
     graph.add_node("merge_analysis", merge_analysis)
-    graph.add_node("write_brief", write_brief_stub)
-    graph.add_node("render", render_stub)
+    graph.add_node("write_brief", write_brief)
+    graph.add_node("render", render)
 
     graph.add_edge(START, "intake")
     graph.add_edge("intake", "assess_clarity")
@@ -194,6 +204,7 @@ def build_graph():
         allowed_msgpack_modules=[
             HiringRequest, ClarityCheck, QA, SearchPlan, Posting,
             MarketStats, SkillBatch, SkillCount,
+            MarketBrief, Insight, Recommendations, Outlook, RunNotes,
         ]
     )
     return graph.compile(checkpointer=MemorySaver(serde=serde))
