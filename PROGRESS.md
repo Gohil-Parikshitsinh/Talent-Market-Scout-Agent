@@ -2,7 +2,7 @@
 
 Live log of the unattended overnight run. Updated after every phase.
 
-## Status: IN PROGRESS — started 2026-12-12
+## Status: DONE — started and completed 2026-12-12 (see "FINAL SUMMARY" below for the full report)
 
 ### Phase 0 — Setup
 - requirements.txt, .gitignore, .env.example, folder skeleton: already present from earlier commit.
@@ -168,9 +168,169 @@ second clarify round's input field could show the first round's typed text. Adde
 Key decisions recorded in DECISIONS.md: D18 (build_graph store param, backward compatible), D19
 (pref keying/application rule), D20 (diagram as .mmd text, network-constrained), D21 (clarify key fix).
 
-(Sections below filled in as each phase completes.)
+### Phase 7 — Docs (docs-writer) — ✅ DONE for docs portion (mock samples already done by qa-tester)
+Files: `README.md` (full rewrite), `WRITEUP.md` (new, 1-page design writeup), `.env.example`
+(added a documented, commented-out `SCOUT_MODE` line; the rest was already correct, left untouched).
+
+Verified myself:
+- `pytest -q` still green (67 passed) after doc changes (docs-writer touched no `src/` files).
+- Spot-checked README's claims against the actual code: router names (`route_clarity`,
+  `route_tool_calls`, `route_volume`) match `graph.py` exactly; the node table's "LLM or code"
+  column matches what each node file actually does; the embedded Mermaid diagram is the real
+  `docs/graph.mmd` content, not hand-drawn; the "Example output" snippet is the real content of
+  `samples/_mock/clear_data_analyst_bangalore/brief.md`, verified byte-for-byte.
+- WRITEUP.md's Failure modes section is honest and specific (keyword-based relevance filter,
+  salary-period magnitude heuristic, the D17 mock-filler bug, in-process-only persistence,
+  un-click-tested Streamlit UI, mock-only verification throughout) — no invented limitations, all
+  traceable to real code or DECISIONS.md entries.
+- Both docs state plainly, in multiple places, that no real Gemini/Adzuna call has ever been made
+  against this codebase, and that the real-key sample runs / Streamlit Cloud deployment / a real
+  fresh-clone test are left for the human owner — nothing is overstated as done.
+
+---
+
+## FINAL SUMMARY — overnight run complete
+
+### What's done, by phase (all committed and pushed to `claude/trusting-cori-rcedfe`)
+
+| Phase | Status | Tests |
+|---|---|---|
+| 0 — Setup, mock infra | ✅ done (check_keys.py intentionally not run) | — |
+| 1 — State, skeleton, HITL | ✅ done | (covered by later suites) |
+| 2 — Search/tool loop/retry | ✅ done | covered by test_api_errors.py, test_very_few_postings.py, test_routers.py |
+| 3 — Analysis (stats + skills) | ✅ done | test_normalise.py, test_stats.py |
+| 4 — Brief | ✅ done | test_malformed_llm_output.py, test_salary_edge_cases.py |
+| 5 — Robustness/tests | ✅ done | 67 tests total, all passing (`pytest -q`, bare and `-m`) |
+| 6 — Streamlit/prefs/diagram | ✅ done (Streamlit Cloud deploy skipped as instructed) | — |
+| 7 — Docs + mock samples | ✅ done for mock portion; real-key samples deferred | — |
+
+**67/67 tests passing.** Full pipeline (intake → clarify → plan → fetch/broaden → stats → skills
+→ brief → render) works end-to-end in `SCOUT_MODE=mock`, verified directly by me for both the
+clear case ("Data Analyst, Bangalore") and the thin/niche case ("Welding Inspector, Loveland" /
+"Engineer, Texas"), through the real compiled LangGraph, the real CLI, and (logic-verified) the
+real Streamlit app.
+
+Two small bugs were found (by qa-tester and by the Phase 6 subagent) and fixed directly by me as
+main agent, both recorded in DECISIONS.md (D17, D21) — neither was ever a user-visible crash.
+
+### What's blocked / deferred (all intentional, not failures)
+
+1. **No real Gemini/Adzuna call has ever been made.** Per CLAUDE.md §11 and the overnight-run
+   instructions, everything was built and verified in `SCOUT_MODE=mock`. `scripts/check_keys.py`
+   was never run; no `.env` was ever created.
+2. **No `docs/graph.png`.** This environment's network doesn't reach `mermaid.ink` and no local
+   Graphviz/mermaid-cli is installed. `docs/graph.mmd` (the real Mermaid text) exists and is
+   embedded directly in README.md, which GitHub renders natively.
+3. **Streamlit UI (`app.py`) was never click-tested in a real browser** — no browser available in
+   this environment. Verified: it parses, starts and serves HTTP 200 headless, and its
+   invoke/interrupt/resume branching logic was unit-verified directly outside Streamlit.
+4. **Streamlit Community Cloud deployment was skipped**, as explicitly instructed.
+5. **The optional `approve_plan` interrupt was skipped** (explicitly optional in CLAUDE.md §6 Phase 2).
+6. **`samples/clear_data_analyst_bangalore/` and `samples/ambiguous_engineer_texas/` (real-API
+   versions) don't exist** — only `samples/_mock/...` equivalents, produced by real `cli.py` runs
+   in mock mode. CLAUDE.md's Phase 7 originally planned real-key versions of these.
+7. **Fresh-clone-with-real-keys test was not done** — needs real keys. A no-secrets grep check was
+   done on `samples/_mock/` instead (clean — no API key patterns found, as expected since mock mode
+   never reads `.env`).
+
+### Exact steps for the human owner, with real keys
+
+```bash
+cd Talent-Market-Scout-Agent
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+# Edit .env: set GOOGLE_API_KEY (https://aistudio.google.com/app/apikey),
+#            ADZUNA_APP_ID + ADZUNA_APP_KEY (https://developer.adzuna.com/),
+#            ADZUNA_COUNTRY (e.g. "in"), and uncomment/set SCOUT_MODE=live
+python scripts/check_keys.py                      # should print OK for both Gemini and Adzuna
+```
+
+Then, to produce the two real Phase 7 samples CLAUDE.md originally planned:
+```bash
+python cli.py "Data Analyst, Bangalore"            # should not pause; save output as
+                                                    # samples/clear_data_analyst_bangalore/
+python cli.py "Engineer, Texas"                    # should pause twice for clarification; save
+                                                    # output + a questions.md as
+                                                    # samples/ambiguous_engineer_texas/
+```
+Also worth doing once real keys exist: a genuine fresh-clone test (clone to a new directory,
+install, `check_keys.py`, one real run) and — if desired — a real `docs/graph.png` via
+`python scripts/export_graph.py` (needs network access to `mermaid.ink`, or a local
+Graphviz/mermaid-cli install) and a Streamlit Community Cloud deployment.
+
+### How to run (mock mode — works right now, no keys needed)
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+
+python cli.py "Data Analyst, Bangalore"            # clear case, no pause
+python cli.py "Engineer, Texas"                    # pauses for clarification
+
+streamlit run app.py                               # web UI
+
+pytest -q                                          # 67 tests, <1s, no network
+```
+
+### Top 10 things to understand before the interview
+
+1. **Graph flow**: `START → intake → assess_clarity → {clarify (interrupt) ⟲, apply_clarify_default} →
+   plan_search → agent ⇄ tools (ToolNode, search_jobs) → collect_and_dedupe → {broaden_plan ⟲,
+   compute_stats} → fan_out → analyse_batch ×N (Send) → merge_analysis → write_brief → render →
+   END`. Three loops: clarify, agent↔tools, broaden. See `docs/graph.mmd` / README's embedded diagram.
+2. **State fields** (`src/scout/state.py`, frozen after Phase 1): one `AgentState` TypedDict —
+   `raw_input, request, clarity, qa_log, clarify_rounds, plan, messages, postings, fetch_attempts,
+   api_errors, stats, batch_results, skills, assumptions, brief`. Know what each is for and why it's
+   typed the way it is (e.g. `messages`/`batch_results` use reducers — `add_messages`/`operator.add`
+   — because they accumulate rather than overwrite).
+3. **Interrupt/resume mechanics**: `clarify()` calls `interrupt({"questions": [...]})`, which
+   suspends the graph and surfaces `__interrupt__` in the result. The graph is compiled with
+   `MemorySaver`, keyed by `thread_id`. The caller resumes with
+   `graph.invoke(Command(resume=answers), {"configurable": {"thread_id": thread_id}})` on the
+   *same* thread — LangGraph replays checkpointed state up to the interrupt point. Caps at
+   `MAX_CLARIFY_ROUNDS` (2), then `apply_clarify_default` takes over.
+4. **Routing decisions** (all in `graph.py`): `route_clarity` (clear → plan_search; unclear &
+   under cap → clarify; unclear & at cap → apply_clarify_default), `route_tool_calls` (last
+   AIMessage has tool_calls → tools; else → collect_and_dedupe), `route_volume` (enough postings →
+   compute_stats; too few & attempts left → broaden_plan; too few & attempts exhausted →
+   compute_stats anyway, with a logged reason).
+5. **Salary normalisation** (`normalise.py::annualise_salary`): disclosed only if
+   `salary_is_predicted` is false/0 and min-or-max exists; point = midpoint; period by magnitude
+   (< 500 → hourly ×2080; 500–20,000 *non-INR* → monthly ×12 — INR is carved out because Indian
+   salaries are usually quoted as annual lakhs; else → already annual); IQR-outlier drop; stats
+   only reported once `salary_n ≥ SALARY_MIN_DISCLOSURES` (5), else fields are None but `salary_n`/
+   `salary_disclosed_pct` are still always reported (D10) as the evidence for *why* it's withheld.
+6. **Confidence rules** (`schemas.confidence_for`, `config.py` thresholds): n≥30 High, 10-29
+   Medium, <10 Low — computed once in Python and **overwritten onto every insight after LLM
+   generation**, so the model's own confidence claim never survives into the brief.
+7. **Send-based batching** (`nodes/analyse.py`): `fan_out` dispatches one `Send("analyse_batch",
+   ...)` per `BATCH_SIZE`-sized (40) chunk of postings — always, not only above 200 — so prompts
+   stay small regardless of volume; `operator.add` on `batch_results` merges the parallel results;
+   `merge_analysis` alias-merges skill names and counts each skill once per posting (a `set` per
+   posting, not per mention).
+8. **Failure handling, everywhere**: nodes never raise on external failure — Adzuna errors go to
+   `api_errors`, defaults/broadens go to `assumptions`, a failed/malformed LLM structured call
+   falls back to a heuristic or (for the brief specifically) a deterministic template — all
+   recorded, never silent, never a crash. This is CLAUDE.md §7's explicit rule.
+9. **The outlook rubric** (`prompts.OUTLOOK_RUBRIC` + `nodes/brief._template_outlook`, D12):
+   Favourable needs n_relevant≥30 AND pct_last_7d≥15 AND top-5 employer share<50%; Hard to fill
+   is n_relevant<10 OR top-5 share≥70% OR salary_disclosed_pct<10%; else Competitive. Same rubric
+   hand-duplicated in both the LLM prompt and the no-LLM fallback — know why that duplication
+   exists (no shared source of truth between prompt text and code).
+10. **The mock-mode architecture that made this whole overnight build possible**: `SCOUT_MODE`
+    (default `"mock"`) switches `llm.py`'s `get_llm()` between a real `ChatGoogleGenerativeAI` and
+    a deterministic `MockChatModel` that generically fills any Pydantic schema passed to
+    `structured(...)` (with hand-written, realistic fillers for the project's own schemas via
+    `_SPECIAL_FILLERS`), and switches `tools.py`'s Adzuna client between real HTTP calls and
+    fixture-file loading keyed by `what`/`where` (with failure sentinels `__429__`/`__timeout__`/
+    `__500__`/`__empty__`). This is why 67 tests and every phase's own verification run in well
+    under a second with zero network access and zero API keys.
+
+Status: **DONE** — all 7 phases complete to the scope this overnight run was authorized for.
+Only real-API-key-dependent steps remain, listed above.
 
 ## Blocked
-(none currently — the earlier GitHub push block was resolved once the human owner installed the
-Claude GitHub App; `claude/trusting-cori-rcedfe` is pushed through Phase 1. Will keep pushing after
-each subsequent phase.)
+Nothing currently blocked. (Earlier in the run, `git push` was refused until the human owner
+installed the Claude GitHub App on this repo — resolved after Phase 1; every phase from Phase 0
+through Phase 7 is committed and pushed to `claude/trusting-cori-rcedfe`.)

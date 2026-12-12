@@ -205,7 +205,7 @@ talent-market-scout/
 ### Phase 7 — Deliverables  (`qa-tester`, `docs-writer`)
 - [x] samples/_mock/clear_data_analyst_bangalore/ (mock mode, not real keys — see note below)
 - [x] samples/_mock/ambiguous_engineer_texas/ (+ questions.md)
-- [ ] README, WRITEUP.md (1 page)
+- [x] README, WRITEUP.md (1 page)
 - [ ] fresh-clone test; no secrets in git history — **deferred**: real per-key fresh-clone test needs
       real keys; a no-secrets grep check was done on samples/_mock/ instead (see PROGRESS.md)
 
