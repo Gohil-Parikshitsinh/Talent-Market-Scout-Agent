@@ -129,7 +129,24 @@ def _inject_css() -> None:
             gap: 12px;
             height: 100vh;
             box-sizing: border-box;
+            align-items: stretch;
         }}
+        /* Streamlit gives #stMain (and the unnamed div wrapping it alongside
+        the hidden header) a literal height:100vh, which ignores the 12px
+        top+bottom padding above and overflows past the bottom of the page -
+        in a real browser this clipped the input panel's bottom 12px/rounded
+        corners instead of leaving a gap above the viewport edge. Forcing
+        both back to flex-stretch sizing makes them fill only the space the
+        row actually has left after that padding. */
+        [data-testid="stAppViewContainer"] > div:last-child {{
+            height: auto !important; min-height: 0; flex: 1 1 auto;
+        }}
+        /* That wrapper div is itself `display:block` (confirmed by DOM
+        inspection), so #stMain - its block child, not a flex child - can't
+        inherit the fix above via stretch; it needs its own explicit height
+        matching the same 24px (12px top + 12px bottom) the page padding
+        reserves, instead of the literal 100vh Streamlit sets natively. */
+        #stMain {{ height: calc(100vh - 24px) !important; }}
 
         /* ---- Sidebar panel: fixed ~260px, left-aligned, bottom-anchored
         mode badge. Streamlit sets the sidebar's width via inline style (it's
@@ -175,18 +192,37 @@ def _inject_css() -> None:
         }}
         .ts-sidebar-bottom {{ padding-top: 16px; }}
 
-        /* Nav-style example-request list (scoped via st.container(key=...)) */
+        /* Nav-style example-request list (scoped via st.container(key=...)).
+        The data-testid rules are the ones that actually win in a real
+        browser - Streamlit's own button CSS targets these exact testids
+        (stBaseButton-secondary for default-kind buttons), and a class-only
+        selector loses that specificity fight even with !important. Button
+        text lives in a nested <div><p> pair that also need the override,
+        plus an ellipsis so a long example never wraps to a second line. */
+        section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"],
+        section[data-testid="stSidebar"] [data-testid="stBaseButton-tertiary"] {{
+            justify-content: flex-start !important;
+            text-align: left !important;
+            width: 100% !important;
+        }}
+        section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] > div,
+        section[data-testid="stSidebar"] [data-testid="stBaseButton-tertiary"] > div,
+        section[data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] p,
+        section[data-testid="stSidebar"] [data-testid="stBaseButton-tertiary"] p {{
+            justify-content: flex-start;
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+        }}
         .st-key-example_nav button {{
             background: transparent !important;
             border: none !important;
             border-radius: 8px !important;
-            text-align: left !important;
-            justify-content: flex-start !important;
             padding: 8px 12px !important;
             font-size: 13px !important;
-            width: 100% !important;
         }}
-        .st-key-example_nav button p {{ text-align: left !important; }}
         .st-key-example_nav button:hover {{
             background: rgba(255,106,19,0.15) !important;
             color: {_ACCENT} !important;
@@ -197,7 +233,6 @@ def _inject_css() -> None:
             background: #2C2C29 !important;
             border: 1px solid rgba(243,239,228,0.18) !important;
             border-radius: 8px !important;
-            width: 100% !important;
         }}
         .st-key-new_run_nav button:hover {{ border-color: {_ACCENT} !important; }}
 
@@ -218,7 +253,11 @@ def _inject_css() -> None:
             display: flex;
             flex-direction: column;
         }}
-        [data-testid="stMainBlockContainer"] + div {{ flex: 0 0 0 !important; }}
+        /* display:none (not just a zeroed flex-basis) so this spacer drops
+        out of the flex layout entirely - #stMain's flex `gap` otherwise
+        counts it as a real item and inserts a gap on BOTH sides of it (24px
+        total between the columns row and the input bar instead of 12px). */
+        [data-testid="stMainBlockContainer"] + div {{ display: none !important; }}
         [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] {{
             flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
         }}
@@ -278,29 +317,51 @@ def _inject_css() -> None:
         > [data-testid="stColumn"]:last-of-type {{
             flex: 0 0 340px !important; width: 340px !important; max-width: 340px !important;
         }}
+        /* 16px left/right inset for every element inside each panel - put on
+        the column's own content wrapper (the stVerticalBlock Streamlit
+        creates for everything inside a `with column:` block), not a manually
+        opened/closed HTML div: a <div> opened in one st.markdown() call and
+        closed in a later one never actually wraps the elements rendered in
+        between (each st.markdown call is its own isolated DOM fragment), so
+        that approach silently fails to nest anything. This real Streamlit
+        container reaches the header, divider, chat/field content alike. */
+        [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
+        > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]
+        > [data-testid="stColumn"] > [data-testid="stVerticalBlock"] {{
+            padding: 16px;
+        }}
 
-        /* ---- Panel header row (built from st.columns + markdown + <hr>
-        in _panel_header(), not a single wrapping element, so these target
-        the specific pieces directly rather than a ".ts-panel-header" parent
-        that doesn't exist in the DOM). A shared 56px row height + flex
-        centering keeps the title and icon vertically aligned regardless of
-        each column's own box, with 16px left/right padding matching the
-        panel's own inner padding. ------------------------------------ */
-        .ts-title {{
-            font-size: 15px; font-weight: 500; color: {_INK};
-            height: 56px; display: flex; align-items: center; padding-left: 16px;
+        /* ---- Panel header row: `.st-key-panel_header_*` is the
+        st.container(key=...) that _panel_header() wraps itself in - giving
+        it a fixed 56px height + flex centring makes it one real row no
+        matter how the st.columns() cells inside it would otherwise stack,
+        with the icon column (vertical_alignment="center" from Python)
+        pinned flush right. */
+        [class*="st-key-panel_header_"] {{
+            height: 56px;
+            display: flex; align-items: center;
         }}
-        .ts-panel-header-icons {{
-            height: 56px; display: flex; align-items: center;
-            justify-content: flex-end; padding-right: 16px;
+        [class*="st-key-panel_header_"] [data-testid="stHorizontalBlock"] {{
+            width: 100%;
         }}
-        .ts-panel-header-icons button {{
+        /* Fixed pixel widths, not the [1, 0.08] ratio alone: in the 340px-
+        wide Details panel that ratio left the icon column only ~16px wide,
+        narrower than the button itself, so the glyph rendered clipped to
+        nothing - a real-browser bug the wider centre panel never showed. */
+        [class*="st-key-panel_header_"] [data-testid="stColumn"]:first-of-type {{
+            flex: 1 1 auto !important; width: auto !important; max-width: none !important;
+        }}
+        [class*="st-key-panel_header_"] [data-testid="stColumn"]:last-of-type {{
+            display: flex; justify-content: flex-end;
+            flex: 0 0 40px !important; width: 40px !important; max-width: 40px !important;
+        }}
+        .ts-title {{ font-size: 15px; font-weight: 500; color: {_INK}; }}
+        [class*="st-key-panel_header_"] button {{
             border-radius: 8px !important; border: 1px solid {_DIVIDER} !important;
             background: {_CARD_BG} !important;
         }}
-        .ts-panel-header-icons button:hover {{ border-color: {_ACCENT} !important; color: {_ACCENT} !important; }}
+        [class*="st-key-panel_header_"] button:hover {{ border-color: {_ACCENT} !important; color: {_ACCENT} !important; }}
         .ts-panel-divider {{ border-color: {_DIVIDER}; margin: 0 0 16px 0; }}
-        .ts-panel-body {{ padding: 0 16px 16px 16px; }}
 
         /* ---- Chat bubbles ----------------------------------------------- */
         .ts-bubble-user {{
@@ -332,8 +393,16 @@ def _inject_css() -> None:
         }}
 
         /* ---- Details panel fields: spacing-only, no divider lines ------- */
-        .ts-field {{ padding: 0; margin-bottom: 12px; }}
-        .ts-field:last-child {{ margin-bottom: 0; }}
+        /* The gap between fields comes from the container's own flex `gap`
+        (below), not per-field margin - margin-bottom compounds with
+        Streamlit's own native inter-element spacing unevenly (the Status
+        field, filled via st.empty(), ended up with less gap than a plain
+        st.markdown() field in a real browser), while a shared flex `gap` on
+        their common parent is exactly 12px for every field alike. */
+        .st-key-details_fields {{
+            display: flex; flex-direction: column; gap: 12px;
+        }}
+        .ts-field {{ padding: 0; margin: 0; }}
         .ts-field-label {{ font-size: 11px; color: {_MUTED}; margin-bottom: 2px; }}
         .ts-field-value {{ font-size: 13px; color: {_INK}; }}
 
@@ -546,15 +615,16 @@ def _status_field_html(label: str) -> str:
 
 def _panel_header(title: str, icon_label: str, icon_key: str) -> bool:
     """One header row shared by the centre and right panels: title on the
-    left, a small icon button on the right, 1px divider below. Returns True
-    the one rerun the icon button is clicked."""
-    left, right = st.columns([0.8, 0.2])
-    with left:
-        st.markdown(f'<div class="ts-title">{html.escape(title)}</div>', unsafe_allow_html=True)
-    with right:
-        st.markdown('<div class="ts-panel-header-icons">', unsafe_allow_html=True)
-        clicked = st.button(icon_label, key=icon_key)
-        st.markdown("</div>", unsafe_allow_html=True)
+    left, a small icon button on the right, 1px divider below. Wrapped in a
+    keyed container so CSS can address this exact row (not every
+    st.columns() row on the page) and force it into one real flex row.
+    Returns True the one rerun the icon button is clicked."""
+    with st.container(key=f"panel_header_{icon_key}"):
+        left, right = st.columns([1, 0.08], vertical_alignment="center")
+        with left:
+            st.markdown(f'<div class="ts-title">{html.escape(title)}</div>', unsafe_allow_html=True)
+        with right:
+            clicked = st.button(icon_label, key=icon_key)
     st.markdown('<hr class="ts-panel-divider" />', unsafe_allow_html=True)
     return clicked
 
@@ -611,14 +681,17 @@ def _render_chat_history() -> None:
 
 
 def _render_clarify_form(status_dot) -> None:
-    with st.container():
-        st.markdown('<div class="ts-bubble-agent" style="max-width:100%;width:auto;">', unsafe_allow_html=True)
+    # A real st.container(border=True) - unlike a raw HTML <div> opened in one
+    # st.markdown() call and closed in a later one, which never actually
+    # wraps the elements rendered in between (each st.markdown call is its
+    # own isolated DOM fragment) - so the form's inputs get the card's
+    # padding/border instead of touching the panel edge.
+    with st.container(border=True):
         with st.form(f"clarify_form_{st.session_state.clarify_round}"):
             answers: dict[str, str] = {}
             for i, question in enumerate(st.session_state.pending_questions):
                 answers[question] = st.text_input(question, key=f"clarify_{st.session_state.clarify_round}_{i}")
             submitted = st.form_submit_button("Submit answers", type="primary")
-        st.markdown("</div>", unsafe_allow_html=True)
     if submitted:
         _submit_answers(answers, status_dot)
 
@@ -700,23 +773,30 @@ def _render_details_panel():
     else:
         status_label = "Ready"
 
-    _field("Role", request.role if request is not None else "—")
-    _field("Location", request.location if request is not None else "—")
-    _field("Country", (request.country if request is not None else None) or "—")
-    # The placeholder is created here (not passed in already-created) so its
-    # DOM slot lands in the right spot in the field order - an st.empty()
-    # keeps the position it was created at, not the position it's filled at.
-    status_dot_placeholder = st.empty()
-    status_dot_placeholder.markdown(_status_field_html(status_label), unsafe_allow_html=True)
+    # Keyed container so CSS can give the field list a single flex `gap`
+    # (see .st-key-details_fields below) - a consistent gap between every
+    # field regardless of whether it's a plain st.markdown() call or, for
+    # Status, an st.empty() placeholder filled later; per-field margin-bottom
+    # alone left Status with less space than the rest in a real browser.
+    with st.container(key="details_fields"):
+        _field("Role", request.role if request is not None else "—")
+        _field("Location", request.location if request is not None else "—")
+        _field("Country", (request.country if request is not None else None) or "—")
+        # The placeholder is created here (not passed in already-created) so
+        # its DOM slot lands in the right spot in the field order - an
+        # st.empty() keeps the position it was created at, not the position
+        # it's filled at.
+        status_dot_placeholder = st.empty()
+        status_dot_placeholder.markdown(_status_field_html(status_label), unsafe_allow_html=True)
 
-    postings = state.get("postings")
-    _field("Postings analysed", len(postings) if postings is not None else "—")
-    _field("Fetch attempts", state.get("fetch_attempts", "—"))
-    _field("Model used", (brief.run_notes.model_used if brief else None) or "—")
+        postings = state.get("postings")
+        _field("Postings analysed", len(postings) if postings is not None else "—")
+        _field("Fetch attempts", state.get("fetch_attempts", "—"))
+        _field("Model used", (brief.run_notes.model_used if brief else None) or "—")
 
-    adzuna_stats = get_cached_adzuna_stats(st.session_state.thread_id)
-    adzuna_text = f"{adzuna_stats['calls']} ({adzuna_stats['cache_hits']} cached)" if adzuna_stats["calls"] else "—"
-    _field("Adzuna calls", adzuna_text)
+        adzuna_stats = get_cached_adzuna_stats(st.session_state.thread_id)
+        adzuna_text = f"{adzuna_stats['calls']} ({adzuna_stats['cache_hits']} cached)" if adzuna_stats["calls"] else "—"
+        _field("Adzuna calls", adzuna_text)
 
     assumptions = state.get("assumptions") or []
     errors = state.get("api_errors") or []
@@ -753,20 +833,15 @@ def main() -> None:
     with right:
         if _panel_header("Details", "↻", "details_refresh"):
             st.rerun()
-        with st.container():
-            st.markdown('<div class="ts-panel-body">', unsafe_allow_html=True)
-            status_dot_placeholder = _render_details_panel()
-            st.markdown("</div>", unsafe_allow_html=True)
+        status_dot_placeholder = _render_details_panel()
 
     with center:
         if _panel_header("Talent Market Brief", "↻", "center_refresh"):
             _reset_thread()
             st.rerun()
-        st.markdown('<div class="ts-panel-body">', unsafe_allow_html=True)
         _render_chat_history()
         if st.session_state.pending_questions:
             _render_clarify_form(status_dot_placeholder)
-        st.markdown("</div>", unsafe_allow_html=True)
 
     chat_text = st.chat_input(
         "Describe a role and location…",
