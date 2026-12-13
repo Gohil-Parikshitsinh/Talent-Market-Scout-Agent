@@ -1,7 +1,7 @@
-"""Streamlit UI for the Talent Market Scout Agent — a framed three-panel
-workspace (dark sidebar, cream chat + details panels, orange accent,
-monospace, all inset in a dark rounded frame on a warm beige canvas).
-Presentation only: every behaviour this file relies on (pause/resume on
+"""Streamlit UI for the Talent Market Scout Agent — a three-panel workspace
+(dark sidebar, cream chat + details panels, orange accent, monospace) on a
+plain full-bleed dark page. Presentation only: every behaviour this file
+relies on (pause/resume on
 `thread_id`, the agent<->tools search loop, analysis, write_brief) is
 unchanged — this module just streams the graph's own node updates into a
 friendlier progress view and renders the same `AgentState`/`MarketBrief`
@@ -53,8 +53,7 @@ st.set_page_config(page_title="Talent Scout", page_icon="\U0001F50D", layout="wi
 # Palette + copy constants
 # ---------------------------------------------------------------------------
 
-_OUTER_BG = "#C9BFA5"       # beige canvas behind the frame
-_FRAME_BG = "#141413"       # the dark frame itself
+_PAGE_BG = "#141413"        # plain dark, full-bleed page background
 _SIDEBAR_BG = "#1E1E1C"
 _PANEL_BG = "#F3EFE4"       # centre/right panel cream
 _CARD_BG = "#FAF8F2"        # agent message / insight card cream (slightly lighter)
@@ -120,27 +119,61 @@ def _inject_css() -> None:
         #MainMenu, header[data-testid="stHeader"], footer {{ visibility: hidden; height: 0; }}
         [data-testid="stToolbar"] {{ display: none; }}
 
-        /* ---- Outer canvas + dark frame -------------------------------- */
-        html, body {{ background: {_OUTER_BG}; }}
-        .stApp {{ background-color: {_OUTER_BG}; color: {_INK}; }}
+        /* ---- Page background: plain dark, full-bleed ------------------- */
+        html, body {{ background: {_PAGE_BG}; }}
+        .stApp {{ background-color: {_PAGE_BG}; color: {_INK}; }}
 
         [data-testid="stAppViewContainer"] {{
-            background: {_FRAME_BG};
-            border-radius: 20px;
-            padding: 10px;
-            margin: 12px;
-            height: calc(100vh - 24px);
-            gap: 8px;
+            background: {_PAGE_BG};
+            padding: 12px;
+            gap: 12px;
+            height: 100vh;
             box-sizing: border-box;
         }}
 
-        /* ---- Sidebar panel --------------------------------------------- */
+        /* ---- Sidebar panel: fixed ~260px, left-aligned, bottom-anchored
+        mode badge. Streamlit sets the sidebar's width via inline style (it's
+        user-resizable); the !important pins it to a fixed width instead. The
+        sidebar's own stVerticalBlock (its direct content wrapper) is made a
+        full-height flex column so a single trailing block can use
+        margin-top:auto to sit at the very bottom with no spacer hack. ---- */
         section[data-testid="stSidebar"] {{
             background-color: {_SIDEBAR_BG} !important;
             border-radius: 12px;
+            width: 260px !important;
+            min-width: 260px !important;
+            max-width: 260px !important;
         }}
+        section[data-testid="stSidebar"] > div {{ width: 260px !important; }}
         section[data-testid="stSidebar"] * {{ color: {_PANEL_BG} !important; }}
-        section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{ padding-top: 8px; }}
+        section[data-testid="stSidebar"] [data-testid="stSidebarContent"] {{ padding: 16px; }}
+        section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {{ height: 100%; }}
+        /* stSidebarUserContent's actual direct child is an unnamed wrapper
+        div, with the real stVerticalBlock one level below that - go two
+        levels down explicitly rather than a bare descendant selector, which
+        would also catch the nested stVerticalBlocks inside the example/
+        new-run st.container(key=...) calls and stretch those too. */
+        section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] > div {{ height: 100%; }}
+        section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]
+        > div > [data-testid="stVerticalBlock"] {{
+            display: flex; flex-direction: column; height: 100%;
+        }}
+        section[data-testid="stSidebar"] h2 {{ margin-bottom: 24px; }}
+        .ts-sidebar-label {{
+            font-size: 11px; color: {_MUTED}; text-transform: uppercase;
+            letter-spacing: 0.03em; margin-bottom: 8px;
+        }}
+        /* margin-top:auto has to land on the actual flex ITEM in the
+        sidebar's column (stElementContainer, one level up from the raw
+        .ts-sidebar-bottom div this markdown call renders) - auto margins on
+        a non-flex-item descendant are inert. :has() picks out that one
+        wrapper without needing a key/index. */
+        section[data-testid="stSidebar"] [data-testid="stSidebarUserContent"]
+        > div > [data-testid="stVerticalBlock"]
+        > [data-testid="stElementContainer"]:has(.ts-sidebar-bottom) {{
+            margin-top: auto;
+        }}
+        .ts-sidebar-bottom {{ padding-top: 16px; }}
 
         /* Nav-style example-request list (scoped via st.container(key=...)) */
         .st-key-example_nav button {{
@@ -151,6 +184,7 @@ def _inject_css() -> None:
             justify-content: flex-start !important;
             padding: 8px 12px !important;
             font-size: 13px !important;
+            width: 100% !important;
         }}
         .st-key-example_nav button p {{ text-align: left !important; }}
         .st-key-example_nav button:hover {{
@@ -163,6 +197,7 @@ def _inject_css() -> None:
             background: #2C2C29 !important;
             border: 1px solid rgba(243,239,228,0.18) !important;
             border-radius: 8px !important;
+            width: 100% !important;
         }}
         .st-key-new_run_nav button:hover {{ border-color: {_ACCENT} !important; }}
 
@@ -174,7 +209,7 @@ def _inject_css() -> None:
         This chain makes stMainBlockContainer (and the column row inside it)
         grow to fill that space instead, so the two panels' cream
         backgrounds reach all the way down to the input panel. */
-        #stMain {{ background: transparent; gap: 8px; }}
+        #stMain {{ background: transparent; gap: 12px; }}
         [data-testid="stMainBlockContainer"] {{
             background: transparent;
             padding: 0 !important;
@@ -190,26 +225,40 @@ def _inject_css() -> None:
         [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"] > [data-testid="stLayoutWrapper"] {{
             flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column;
         }}
-        [data-testid="stBottom"] {{ background: transparent !important; }}
+        [data-testid="stBottom"] {{ background: transparent !important; padding: 0 !important; }}
+        /* The input panel renders into stBottom, a DOM sibling of the column
+        row rather than a literal child of the centre column - Streamlit gives
+        st.chat_input() no way to live inside a column. Pinning its width to
+        calc(100% - <details width> - <column gap>) makes it land exactly
+        under the centre column anyway, now that Details has a fixed width
+        instead of a flex ratio. */
         [data-testid="stBottomBlockContainer"] {{
             background: {_PANEL_BG};
             border-radius: 12px;
-            padding: 12px 16px 16px 16px !important;
-            max-width: 64%;
-            margin-left: 0;
+            padding: 12px !important;
+            width: calc(100% - 340px - 12px) !important;
+            max-width: calc(100% - 340px - 12px) !important;
+            margin: 0 !important;
+            /* Its immediate parent is a column flex container with
+            align-items:center, which otherwise centres this fixed-width box
+            instead of letting it sit flush under the centre column. */
+            align-self: flex-start !important;
+            box-sizing: border-box;
         }}
 
         /* ---- The two TOP-LEVEL columns (centre / details) -------------
         Each is its own independent rounded cream panel (not one shared
-        card) so there's a genuine 8px gap between them, and each scrolls on
+        card) so there's a genuine 12px gap between them, and each scrolls on
         its own once its content overflows. Scoped with this exact ancestor
         chain (not a bare `[data-testid="stColumn"]`, which also matches the
         unrelated nested `st.columns()` calls inside the panel header /
         metrics / download buttons - this chain only reaches as deep as the
-        ONE outermost `st.columns()` call, in `main()`). */
+        ONE outermost `st.columns()` call, in `main()`). Details is pinned to
+        a fixed ~340px and centre takes whatever is left, overriding the
+        inline flex-basis Streamlit sets from the st.columns() ratio. */
         [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
         > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"] {{
-            gap: 8px !important; align-items: stretch; flex: 1 1 auto; min-height: 0;
+            gap: 12px !important; align-items: stretch; flex: 1 1 auto; min-height: 0;
         }}
         [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
         > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]
@@ -219,17 +268,38 @@ def _inject_css() -> None:
             height: 100%;
             overflow-y: auto;
         }}
+        [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
+        > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]
+        > [data-testid="stColumn"]:first-of-type {{
+            flex: 1 1 auto !important; min-width: 0; max-width: none !important;
+        }}
+        [data-testid="stMainBlockContainer"] > [data-testid="stVerticalBlock"]
+        > [data-testid="stLayoutWrapper"] > [data-testid="stHorizontalBlock"]
+        > [data-testid="stColumn"]:last-of-type {{
+            flex: 0 0 340px !important; width: 340px !important; max-width: 340px !important;
+        }}
 
         /* ---- Panel header row (built from st.columns + markdown + <hr>
         in _panel_header(), not a single wrapping element, so these target
         the specific pieces directly rather than a ".ts-panel-header" parent
-        that doesn't exist in the DOM). ------------------------------------ */
-        .ts-title {{ font-size: 15px; font-weight: 500; color: {_INK}; }}
+        that doesn't exist in the DOM). A shared 56px row height + flex
+        centering keeps the title and icon vertically aligned regardless of
+        each column's own box, with 16px left/right padding matching the
+        panel's own inner padding. ------------------------------------ */
+        .ts-title {{
+            font-size: 15px; font-weight: 500; color: {_INK};
+            height: 56px; display: flex; align-items: center; padding-left: 16px;
+        }}
+        .ts-panel-header-icons {{
+            height: 56px; display: flex; align-items: center;
+            justify-content: flex-end; padding-right: 16px;
+        }}
         .ts-panel-header-icons button {{
             border-radius: 8px !important; border: 1px solid {_DIVIDER} !important;
             background: {_CARD_BG} !important;
         }}
         .ts-panel-header-icons button:hover {{ border-color: {_ACCENT} !important; color: {_ACCENT} !important; }}
+        .ts-panel-divider {{ border-color: {_DIVIDER}; margin: 0 0 16px 0; }}
         .ts-panel-body {{ padding: 0 16px 16px 16px; }}
 
         /* ---- Chat bubbles ----------------------------------------------- */
@@ -252,11 +322,6 @@ def _inject_css() -> None:
             display: inline-block; border-radius: 999px; padding: 2px 10px;
             font-size: 11px; font-weight: 700; letter-spacing: 0.03em;
         }}
-        .ts-chip {{
-            display: inline-block; border-radius: 999px; padding: 2px 10px;
-            font-size: 11px; border: 1px solid {_DIVIDER}; color: {_MUTED};
-            margin-right: 6px; background: {_CARD_BG};
-        }}
         .ts-recommend {{
             background: rgba(255,106,19,0.10); border: 1px solid {_ACCENT};
             border-radius: 12px; padding: 12px 16px; margin-top: 12px; font-size: 13px;
@@ -266,18 +331,15 @@ def _inject_css() -> None:
             margin-right: 6px;
         }}
 
-        /* ---- Details panel fields ---------------------------------------- */
-        .ts-field {{ padding: 8px 0; border-bottom: 1px solid {_DIVIDER}; }}
-        .ts-field:last-child {{ border-bottom: none; }}
+        /* ---- Details panel fields: spacing-only, no divider lines ------- */
+        .ts-field {{ padding: 0; margin-bottom: 12px; }}
+        .ts-field:last-child {{ margin-bottom: 0; }}
         .ts-field-label {{ font-size: 11px; color: {_MUTED}; margin-bottom: 2px; }}
         .ts-field-value {{ font-size: 13px; color: {_INK}; }}
 
-        /* ---- Chat input row: borderless field + orange square send ------
-        "Borderless" = no visible border line; the field is still legible
-        thanks to a light fill, just without the 1px outline a bare input
-        would otherwise get. */
+        /* ---- Chat input row: bordered white field + orange square send -- */
         [data-testid="stChatInput"] {{
-            background: #FFFFFF !important; border: none !important;
+            background: #FFFFFF !important; border: 1px solid {_DIVIDER} !important;
             border-radius: 10px !important;
         }}
         [data-testid="stChatInputTextArea"] {{
@@ -441,7 +503,7 @@ def _handle_result(result: dict) -> None:
 def _start_new_run(raw_input: str, status_dot) -> None:
     _reset_thread()
     st.session_state.chat.append({"role": "user", "text": raw_input})
-    status_dot.markdown(_status_dot_html("Running"), unsafe_allow_html=True)
+    status_dot.markdown(_status_field_html("Running"), unsafe_allow_html=True)
     st.markdown(f'<div class="ts-bubble-user">{html.escape(raw_input)}</div>', unsafe_allow_html=True)
     graph = _shared_graph()
     result = _invoke_or_show_quota_error(
@@ -452,7 +514,7 @@ def _start_new_run(raw_input: str, status_dot) -> None:
 
 
 def _submit_answers(answers: dict, status_dot) -> None:
-    status_dot.markdown(_status_dot_html("Running"), unsafe_allow_html=True)
+    status_dot.markdown(_status_field_html("Running"), unsafe_allow_html=True)
     answer_text = "; ".join(a for a in answers.values() if a)
     st.session_state.chat.append({"role": "user", "text": answer_text})
     st.markdown(f'<div class="ts-bubble-user">{html.escape(answer_text)}</div>', unsafe_allow_html=True)
@@ -469,9 +531,17 @@ def _submit_answers(answers: dict, status_dot) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _status_dot_html(label: str) -> str:
+def _status_field_html(label: str) -> str:
+    """A full Details-panel field (label + coloured dot + text) for
+    "Status" — used both as the static field in `_render_details_panel` and,
+    via the same placeholder, as a live update to "Running" mid-stream, so
+    there's exactly one status line rather than a field plus a duplicate dot."""
     color = _STATUS_COLOR.get(label, _MUTED)
-    return f'<span class="ts-status-dot" style="background:{color};"></span>{label}'
+    return (
+        '<div class="ts-field"><div class="ts-field-label">Status</div>'
+        f'<div class="ts-field-value"><span class="ts-status-dot" style="background:{color};"></span>'
+        f"{html.escape(label)}</div></div>"
+    )
 
 
 def _panel_header(title: str, icon_label: str, icon_key: str) -> bool:
@@ -480,12 +550,12 @@ def _panel_header(title: str, icon_label: str, icon_key: str) -> bool:
     the one rerun the icon button is clicked."""
     left, right = st.columns([0.8, 0.2])
     with left:
-        st.markdown(f'<div class="ts-title" style="padding-top:18px;">{html.escape(title)}</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="ts-title">{html.escape(title)}</div>', unsafe_allow_html=True)
     with right:
-        st.markdown('<div class="ts-panel-header-icons" style="padding-top:10px;">', unsafe_allow_html=True)
+        st.markdown('<div class="ts-panel-header-icons">', unsafe_allow_html=True)
         clicked = st.button(icon_label, key=icon_key)
         st.markdown("</div>", unsafe_allow_html=True)
-    st.markdown(f'<hr style="border-color:{_DIVIDER};margin:0 0 16px 0;" />', unsafe_allow_html=True)
+    st.markdown('<hr class="ts-panel-divider" />', unsafe_allow_html=True)
     return clicked
 
 
@@ -493,6 +563,7 @@ def _render_sidebar() -> Optional[str]:
     clicked_example = None
     with st.sidebar:
         st.markdown("## ✦ Talent Scout")
+        st.markdown('<div class="ts-sidebar-label">EXAMPLES</div>', unsafe_allow_html=True)
 
         with st.container(key="example_nav"):
             for example in _EXAMPLES:
@@ -504,18 +575,16 @@ def _render_sidebar() -> Optional[str]:
                 _reset_thread()
                 st.rerun()
 
-        st.markdown("<div style='flex-grow:1;min-height:200px;'></div>", unsafe_allow_html=True)
-
         mode = scout_config.SCOUT_MODE.upper()
         mode_color = _ACCENT if mode == "LIVE" else "#4A4A46"
+        models = ", ".join(scout_config.LLM_MODELS) if scout_config.LLM_MODELS else "mock model (no live models configured)"
         st.markdown(
-            f'<div style="margin-top:24px;">'
+            '<div class="ts-sidebar-bottom">'
             f'<span class="ts-badge" style="background:{mode_color};color:{_PANEL_BG};">{mode}</span>'
+            f'<div style="font-size:11px;color:{_MUTED};margin-top:4px;">Model: {html.escape(models)}</div>'
             "</div>",
             unsafe_allow_html=True,
         )
-        models = ", ".join(scout_config.LLM_MODELS) if scout_config.LLM_MODELS else "mock model (no live models configured)"
-        st.markdown(f'<div style="font-size:11px;color:{_MUTED};margin-top:4px;">Model: {html.escape(models)}</div>', unsafe_allow_html=True)
 
     return clicked_example
 
@@ -619,7 +688,7 @@ def _field(label: str, value: str) -> None:
     )
 
 
-def _render_details_panel(status_dot_placeholder) -> None:
+def _render_details_panel():
     state = _current_state()
     request = state.get("request")
     brief = state.get("brief")
@@ -630,16 +699,15 @@ def _render_details_panel(status_dot_placeholder) -> None:
         status_label = "Done"
     else:
         status_label = "Ready"
-    status_dot_placeholder.markdown(_status_dot_html(status_label), unsafe_allow_html=True)
 
-    if request is not None:
-        _field("Role", request.role)
-        _field("Location", request.location)
-        _field("Country", request.country or "—")
-    else:
-        st.markdown(f'<div style="color:{_MUTED};font-size:13px;padding:8px 0;">No request parsed yet.</div>', unsafe_allow_html=True)
-
-    _field("Status", status_label)
+    _field("Role", request.role if request is not None else "—")
+    _field("Location", request.location if request is not None else "—")
+    _field("Country", (request.country if request is not None else None) or "—")
+    # The placeholder is created here (not passed in already-created) so its
+    # DOM slot lands in the right spot in the field order - an st.empty()
+    # keeps the position it was created at, not the position it's filled at.
+    status_dot_placeholder = st.empty()
+    status_dot_placeholder.markdown(_status_field_html(status_label), unsafe_allow_html=True)
 
     postings = state.get("postings")
     _field("Postings analysed", len(postings) if postings is not None else "—")
@@ -647,7 +715,7 @@ def _render_details_panel(status_dot_placeholder) -> None:
     _field("Model used", (brief.run_notes.model_used if brief else None) or "—")
 
     adzuna_stats = get_cached_adzuna_stats(st.session_state.thread_id)
-    adzuna_text = f"{adzuna_stats['calls']} ({adzuna_stats['cache_hits']} cached)" if adzuna_stats["calls"] else "— (mock mode)"
+    adzuna_text = f"{adzuna_stats['calls']} ({adzuna_stats['cache_hits']} cached)" if adzuna_stats["calls"] else "—"
     _field("Adzuna calls", adzuna_text)
 
     assumptions = state.get("assumptions") or []
@@ -671,17 +739,7 @@ def _render_details_panel(status_dot_placeholder) -> None:
             mime="text/markdown", use_container_width=True,
         )
 
-
-def _render_input_chips() -> None:
-    mode = scout_config.SCOUT_MODE.upper()
-    models = ", ".join(scout_config.LLM_MODELS) if scout_config.LLM_MODELS else "mock"
-    st.markdown(
-        f'<div style="padding:4px 0 8px 0;">'
-        f'<span class="ts-chip">{mode}</span>'
-        f'<span class="ts-chip">{html.escape(models)}</span>'
-        "</div>",
-        unsafe_allow_html=True,
-    )
+    return status_dot_placeholder
 
 
 def main() -> None:
@@ -697,8 +755,7 @@ def main() -> None:
             st.rerun()
         with st.container():
             st.markdown('<div class="ts-panel-body">', unsafe_allow_html=True)
-            status_dot_placeholder = st.empty()
-            _render_details_panel(status_dot_placeholder)
+            status_dot_placeholder = _render_details_panel()
             st.markdown("</div>", unsafe_allow_html=True)
 
     with center:
@@ -709,7 +766,6 @@ def main() -> None:
         _render_chat_history()
         if st.session_state.pending_questions:
             _render_clarify_form(status_dot_placeholder)
-        _render_input_chips()
         st.markdown("</div>", unsafe_allow_html=True)
 
     chat_text = st.chat_input(
