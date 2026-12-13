@@ -8,60 +8,76 @@ up and apply a default instead) lives in graph.py per docs/DESIGN.md §7 convent
 """
 
 import logging
+import re
 
+from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import interrupt
 
 from ..llm import structured
+from ..prompts import CLARITY_SYSTEM_PROMPT, INTAKE_SYSTEM_PROMPT
 from ..state import AgentState, ClarityCheck, HiringRequest, QA
 
 logger = logging.getLogger(__name__)
 
-# Answers that carry no real information. If every answer in a clarify round
-# is one of these, `request` is left unchanged on purpose: inventing a city or
-# role from a non-answer would silently assume facts not in evidence
-# (docs/DESIGN.md's core design rule), and would also defeat the "two vague answers
-# -> default, don't loop forever" requirement by making the request look clear
-# when it isn't.
-_VAGUE_ANSWERS = {
-    "", "any", "any city", "any country", "not sure", "unsure", "idk",
-    "i don't know", "i dont know", "na", "n/a", "whatever",
-    "doesn't matter", "does not matter", "dont know", "don't know", "no preference",
-}
+# Phrases (matched as whole words/phrases, not bare substrings, so e.g. "any"
+# never matches inside "company") that carry no real information. If every
+# answer in a clarify round is one of these, `request` is left unchanged on
+# purpose: inventing a city or role from a non-answer would silently assume
+# facts not in evidence (docs/DESIGN.md's core design rule), and would also
+# defeat the "two vague answers -> default, don't loop forever" requirement
+# by making the request look clear when it isn't.
+_VAGUE_PHRASES = [
+    "any", "not sure", "unsure", "idk", "i don't know", "i dont know", "na", "n/a",
+    "whatever", "doesn't matter", "does not matter", "dont know", "don't know",
+    "no preference", "all", "find what",
+]
+_VAGUE_PATTERNS = [re.compile(rf"\b{re.escape(p)}\b") for p in _VAGUE_PHRASES]
 
 
 def _is_vague(answer: str) -> bool:
-    return answer.strip().lower() in _VAGUE_ANSWERS
+    low = answer.strip().lower()
+    if not low:
+        return True
+    return any(p.search(low) for p in _VAGUE_PATTERNS)
 
 
-def _route_question(question: str) -> str:
-    """Which HiringRequest field a clarifying question is trying to resolve.
+def _route_question(question: str) -> str | None:
+    """Which HiringRequest field a clarifying question is trying to resolve,
+    or None if it doesn't match role/location/country at all.
 
-    Simple keyword routing rather than another LLM call: assess_clarity wrote
-    these questions from a small fixed template (see llm._fill_clarity_check /
-    a live model's own phrasing), so matching on a handful of keywords is
-    reliable and keeps this merge step cheap and deterministic.
+    Simple keyword routing rather than another LLM call: assess_clarity only
+    ever asks about role or location (CLARITY_SYSTEM_PROMPT forbids anything
+    else), so matching on a handful of keywords is reliable and keeps this
+    merge step cheap and deterministic. A question that matches none of these
+    keywords is ignored outright, never defaulted onto `location` — a stray
+    or malformed question must not silently overwrite geography.
     """
     q = question.lower()
-    if "countr" in q:
-        return "country"
-    if "remote" in q or "hybrid" in q or "work mode" in q or "onsite" in q:
-        return "work_mode"
-    if "senior" in q or "level" in q:
-        return "seniority"
     if "role" in q or "title" in q or "discipline" in q or "position" in q:
         return "role"
-    return "location"  # most ambiguity in this app is geography ("Texas" -> which city)
+    # Checked before the bare "country" keyword: a combined question like
+    # "which city (and country...)" is primarily a location question — the
+    # answer is a city, and country gets re-derived from it afterwards.
+    if "city" in q or "location" in q or "region" in q or "where" in q or "based" in q:
+        return "location"
+    if "countr" in q:
+        return "country"
+    return None
 
 
 def _merge_answers(request: HiringRequest, pairs: list[tuple[str, str]]) -> HiringRequest:
-    """Apply non-vague answers directly to their routed field, then re-derive
-    country/seniority/work_mode/currency from the (possibly updated) role+location
-    the same way intake() does — but let direct answers win over that re-derivation."""
+    """Apply non-vague, routable answers directly to their field, then
+    re-derive the rest from the (possibly updated) role+location the same way
+    intake() does — but let direct answers win over that re-derivation, and
+    never let the re-derivation clear a country we already know."""
     updates: dict[str, str] = {}
     for question, answer in pairs:
         if _is_vague(answer):
             continue
-        updates[_route_question(question)] = answer.strip()
+        field = _route_question(question)
+        if field is None:
+            continue  # question wasn't about role/location/country; nothing to apply
+        updates[field] = answer.strip()
 
     if not updates:
         return request  # nothing usable came back; route_clarity's round cap handles the rest
@@ -72,7 +88,12 @@ def _merge_answers(request: HiringRequest, pairs: list[tuple[str, str]]) -> Hiri
     reparsed = None
     if llm is not None:
         try:
-            reparsed = llm.invoke(f"{merged.role}, {merged.location}")
+            reparsed = llm.invoke(
+                [
+                    SystemMessage(content=INTAKE_SYSTEM_PROMPT),
+                    HumanMessage(content=f"{merged.role}, {merged.location}"),
+                ]
+            )
         except Exception:
             logger.exception("clarify: structured re-parse of merged answers failed")
             reparsed = None
@@ -82,8 +103,20 @@ def _merge_answers(request: HiringRequest, pairs: list[tuple[str, str]]) -> Hiri
 
     # Direct answers always win; the re-parse only backfills fields we didn't
     # get an explicit answer for (e.g. country inferred from the new city).
-    explicit_overrides = {k: v for k, v in updates.items() if k in ("country", "seniority", "work_mode")}
-    return reparsed.model_copy(update={"role": merged.role, "location": merged.location, **explicit_overrides})
+    # Country is never cleared: an explicit country answer wins, otherwise the
+    # re-parse's country wins only if it actually found one, otherwise we keep
+    # whatever country `merged` already had (docs/DESIGN.md §7: never silently
+    # lose a known fact).
+    explicit_overrides = {k: v for k, v in updates.items() if k in ("seniority", "work_mode")}
+    country = updates.get("country") or reparsed.country or merged.country
+    return reparsed.model_copy(
+        update={
+            "role": merged.role,
+            "location": merged.location,
+            "country": country,
+            **explicit_overrides,
+        }
+    )
 
 
 def assess_clarity(state: AgentState) -> dict:
@@ -96,7 +129,7 @@ def assess_clarity(state: AgentState) -> dict:
     clarity = None
     if llm is not None:
         try:
-            clarity = llm.invoke(context)
+            clarity = llm.invoke([SystemMessage(content=CLARITY_SYSTEM_PROMPT), HumanMessage(content=context)])
         except Exception:
             logger.exception("assess_clarity: structured call failed")
             clarity = None

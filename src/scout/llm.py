@@ -180,7 +180,13 @@ def _fill_hiring_request(raw_text: str) -> dict:
 
 
 def _fill_clarity_check(raw_text: str) -> dict:
-    """assess_clarity()'s heuristic, applied to a 'role=..; location=..; country=..' context."""
+    """assess_clarity()'s heuristic, applied to a 'role=..; location=..; country=..' context.
+
+    Mirrors CLARITY_SYSTEM_PROMPT's rule: only ever ask about role or location
+    (never seniority/skills/work mode/etc.), and a missing/non-inferable
+    country is folded into the *location* question rather than a separate
+    third question — we only ever ask about two things.
+    """
     kv = _parse_kv(raw_text)
     role = kv.get("role", "")
     location = kv.get("location", "")
@@ -189,8 +195,8 @@ def _fill_clarity_check(raw_text: str) -> dict:
     location_low = location.strip().lower()
 
     role_ambiguous = role_low in AMBIGUOUS_ROLES
-    location_ambiguous = (not location_low) or (location_low in AMBIGUOUS_LOCATIONS)
-    country_missing = not country
+    country_missing = not country and not infer_country(location)
+    location_ambiguous = (not location_low) or (location_low in AMBIGUOUS_LOCATIONS) or country_missing
 
     reasons = []
     questions = []
@@ -201,11 +207,14 @@ def _fill_clarity_check(raw_text: str) -> dict:
             "(e.g. Software, Civil, Mechanical)?"
         )
     if location_ambiguous:
-        reasons.append(f"'{location or '(none given)'}' is a region, not a specific city")
-        questions.append(f"Which specific city in {location or 'the target region'} should we focus on?")
-    if country_missing and len(questions) < 3:
-        reasons.append("country isn't inferable from the location given")
-        questions.append("Which country is this role based in?")
+        if not location_low or location_low in AMBIGUOUS_LOCATIONS:
+            reasons.append(f"'{location or '(none given)'}' is a region, not a specific city")
+        else:
+            reasons.append(f"country isn't inferable from '{location}'")
+        questions.append(
+            f"Which specific city (and country, if not obvious) in {location or 'the target region'} "
+            "should we focus on?"
+        )
 
     return {
         "is_clear": not questions,
@@ -515,13 +524,15 @@ def get_llm():
             check_every_n_seconds=0.1,
             max_bucket_size=2,
         )
-        llm = ChatGoogleGenerativeAI(
+                # Return the raw chat model (not .with_retry()) so bind_tools() and
+        # with_structured_output() stay available; retries come from max_retries.
+        return ChatGoogleGenerativeAI(
             model=config.LLM_MODEL,
             temperature=0,
             google_api_key=config.GOOGLE_API_KEY or None,
             rate_limiter=rate_limiter,
+            max_retries=3,
         )
-        return llm.with_retry(stop_after_attempt=3)
 
     global _mock_singleton
     if _mock_singleton is None:

@@ -18,7 +18,10 @@ def check_gemini() -> None:
 
     llm = ChatGoogleGenerativeAI(model=model, google_api_key=api_key)
     response = llm.invoke("Reply with the single word: OK")
-    print(f"Gemini ({model}): OK — {response.content.strip()!r}")
+    content = response.content
+    if isinstance(content, list):  # newer Gemini models return content parts
+        content = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+    print(f"Gemini ({model}): OK — {content.strip()!r}")
 
 
 def check_adzuna() -> None:

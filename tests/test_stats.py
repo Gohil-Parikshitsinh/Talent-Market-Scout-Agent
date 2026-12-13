@@ -147,7 +147,7 @@ def test_no_postings_does_not_crash():
 
 
 def _load_fixture_postings() -> list[Posting]:
-    raw = json.loads((FIXTURES / "postings.json").read_text())
+    raw = json.loads((FIXTURES / "postings.json").read_text(encoding="utf-8"))
     return [Posting(**d) for d in raw]
 
 

@@ -40,7 +40,14 @@ import json
 import logging
 import re
 
-from langchain_core.messages import AIMessage, BaseMessage, RemoveMessage, SystemMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    BaseMessage,
+    HumanMessage,
+    RemoveMessage,
+    SystemMessage,
+    ToolMessage,
+)
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 
 from ..config import MAX_FETCH_RETRIES, MAX_TOOL_CALLS, MIN_POSTINGS, RESULTS_PER_PAGE, SCOUT_MODE
@@ -155,7 +162,13 @@ def agent(state: AgentState, config) -> dict:
         )
 
     bound = get_llm().bind_tools([search_jobs])
-    ai_message = bound.invoke([system_message, *history])
+    # Gemini requires at least one non-system message in the request; this
+    # kickoff HumanMessage is never added to `messages` state (only
+    # system_message + ai_message are returned below) so it doesn't pollute
+    # the persisted history or get re-sent as a duplicate next turn.
+    ai_message = bound.invoke(
+        [system_message, HumanMessage(content="Search for postings per the plan above."), *history]
+    )
     return {"messages": [system_message, ai_message]}
 
 

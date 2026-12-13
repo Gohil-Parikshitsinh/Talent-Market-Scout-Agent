@@ -7,8 +7,11 @@ node only produces the *first* plan.
 
 import logging
 
+from langchain_core.messages import HumanMessage, SystemMessage
+
 from .. import config
 from ..llm import structured
+from ..prompts import PLAN_SYSTEM_PROMPT
 from ..state import AgentState, SearchPlan
 
 logger = logging.getLogger(__name__)
@@ -24,7 +27,7 @@ def plan_search(state: AgentState) -> dict:
     plan = None
     if llm is not None:
         try:
-            plan = llm.invoke(context)
+            plan = llm.invoke([SystemMessage(content=PLAN_SYSTEM_PROMPT), HumanMessage(content=context)])
         except Exception:
             logger.exception("plan_search: structured call failed")
             plan = None

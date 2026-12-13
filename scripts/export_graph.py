@@ -37,7 +37,7 @@ def main() -> None:
 
     mermaid_text = graph.draw_mermaid()
     mmd_path = OUT_DIR / "graph.mmd"
-    mmd_path.write_text(mermaid_text)
+    mmd_path.write_text(mermaid_text, encoding="utf-8")
     logger.info("Wrote %s (%d bytes)", mmd_path, len(mermaid_text))
 
     try:

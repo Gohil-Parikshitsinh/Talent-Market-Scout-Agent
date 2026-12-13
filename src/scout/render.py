@@ -92,5 +92,5 @@ def save_brief(brief: MarketBrief, out_dir: Path) -> None:
     it if needed."""
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / "brief.json").write_text(brief.model_dump_json(indent=2))
-    (out_dir / "brief.md").write_text(render_brief(brief))
+    (out_dir / "brief.json").write_text(brief.model_dump_json(indent=2), encoding="utf-8")
+    (out_dir / "brief.md").write_text(render_brief(brief), encoding="utf-8")

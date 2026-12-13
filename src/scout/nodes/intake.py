@@ -14,9 +14,11 @@ asking again — see `_load_prefs`/`_save_prefs` below.
 
 import logging
 
+from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.config import get_config, get_store
 
 from ..llm import structured
+from ..prompts import INTAKE_SYSTEM_PROMPT
 from ..state import AgentState, HiringRequest
 
 logger = logging.getLogger(__name__)
@@ -68,7 +70,9 @@ def intake(state: AgentState) -> dict:
     request = None
     if llm is not None:
         try:
-            request = llm.invoke(raw_input)
+            request = llm.invoke(
+                [SystemMessage(content=INTAKE_SYSTEM_PROMPT), HumanMessage(content=raw_input)]
+            )
         except Exception:
             # Never raise out of a node for an external-call failure (docs/DESIGN.md §7).
             logger.exception("intake: structured parse of raw_input failed")

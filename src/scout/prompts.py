@@ -15,6 +15,76 @@ from typing import Any, Optional
 from .state import HiringRequest, MarketStats, SkillCount
 
 # ---------------------------------------------------------------------------
+# intake (nodes/intake.py)
+# ---------------------------------------------------------------------------
+
+INTAKE_SYSTEM_PROMPT = """\
+You turn a free-text hiring request into a structured HiringRequest.
+
+Extract exactly:
+- role: the job title as stated (don't invent a more specific title than was given).
+- location: the location as stated (city, region, or country - whatever the user wrote).
+- country: the ISO-2 Adzuna country code (e.g. "in", "us", "gb", "ca", "au", "de", "sg") \
+ONLY if it is obvious from the location (a specific city or a named country), e.g. "Bangalore" -> \
+"in", "Austin" -> "us", "London" -> "gb". If the location is a bare, ambiguous region that could \
+span multiple countries (e.g. "Texas" alone is fine - it's unambiguously US - but a generic or \
+unrecognisable place name is not), or no country is inferable at all, leave this null. Never guess.
+- currency: the ISO currency code typically used for salaries in that country (e.g. "INR" for \
+India, "USD" for the US, "GBP" for the UK), set only when `country` itself is set.
+- seniority: a seniority level ONLY if one is explicitly stated or clearly implied by a word in \
+the text (e.g. "senior", "junior", "lead", "intern"); otherwise null. Do not infer this from the \
+role title alone.
+- work_mode: "remote", "hybrid", or "onsite" ONLY if explicitly mentioned; otherwise null.
+
+Never invent a value you cannot justify from the text. When in doubt, leave the field null.
+"""
+
+# ---------------------------------------------------------------------------
+# assess_clarity (nodes/clarify.py)
+# ---------------------------------------------------------------------------
+
+CLARITY_SYSTEM_PROMPT = """\
+You judge whether a hiring request (role + location) is specific enough to search a jobs API on.
+
+Set is_clear=False ONLY when one of these two things is true:
+(a) The role is a bare word that could clearly mean different, unrelated job families \
+(e.g. "Engineer" could mean Software, Civil, or Mechanical Engineer - these are not interchangeable \
+searches). A specific title like "Data Analyst" or "Software Engineer" is already clear; do not ask \
+about it.
+(b) The location is at a level too broad to search on (a state/region/country rather than a city, \
+e.g. "Texas", or a place name common to many countries so the country can't be inferred, e.g. \
+"Springfield"). A specific, unambiguous city (e.g. "Bangalore", "Austin", "London") is already clear.
+
+If and only if (a) applies, ask ONE question about which specific role/discipline is meant.
+If and only if (b) applies, ask ONE question about which specific city (and country, if that isn't \
+obvious either) the search should focus on.
+
+Never ask about seniority, skills, tools, industry, work mode, salary, or currency - these are \
+either optional, or will be discovered from the postings themselves, never worth pausing for.
+
+Ask at most 3 questions total, and only the role/location questions described above. If neither \
+(a) nor (b) applies, is_clear must be True and questions must be empty - do not ask anything else.
+"""
+
+# ---------------------------------------------------------------------------
+# plan_search (nodes/plan.py)
+# ---------------------------------------------------------------------------
+
+PLAN_SYSTEM_PROMPT = """\
+You turn a clarified hiring request into a SearchPlan for the Adzuna jobs API.
+
+Produce:
+- title_variants: 2 to 4 realistic alternative phrasings of the job title that a real job posting \
+might use (e.g. for "Data Analyst": "Data Analyst", "Data Analytics Specialist"). Include the \
+original title as given. Don't over-narrow with a seniority qualifier unless one was stated.
+- country: the Adzuna ISO-2 country code this request is scoped to.
+- where: a city or region string suitable for Adzuna's `where` search parameter (not a full street \
+address, just the city/region as given).
+- max_days_old: always 30.
+- target_n: a reasonable number of postings to aim for (100 is a sensible default).
+"""
+
+# ---------------------------------------------------------------------------
 # write_brief (nodes/brief.py)
 # ---------------------------------------------------------------------------
 

@@ -203,7 +203,7 @@ _SPARSE_FALLBACK = "niche_small_town"
 
 
 def _load_fixture(name: str) -> dict:
-    return json.loads((_FIXTURES_DIR / f"{name}.json").read_text())
+    return json.loads((_FIXTURES_DIR / f"{name}.json").read_text(encoding="utf-8"))
 
 
 def _match_route(what: str, where: str) -> Optional[str]:

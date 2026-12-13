@@ -69,7 +69,9 @@ def save_run(raw_input: str, state: dict) -> Path:
         "assumptions": state.get("assumptions", []),
         "brief": brief,
     }
-    (out_dir / "run.json").write_text(json.dumps(payload, indent=2, default=_json_default))
+    (out_dir / "run.json").write_text(
+        json.dumps(payload, indent=2, default=_json_default), encoding="utf-8"
+    )
 
     if brief is not None:
         # Phase 4 (brief): write the authoritative brief.json (via
