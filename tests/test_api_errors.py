@@ -174,5 +174,7 @@ def test_api_failures_mid_run_are_logged_and_brief_still_produced():
 
     brief = result["brief"]
     assert brief is not None, "write_brief must still produce a brief when every fetch failed"
-    assert len(brief.insights) >= 4
+    # Every search failed -> 0 relevant postings -> genuinely thin data, so
+    # fewer than 4 insights is correct here (no filler/padding allowed).
+    assert 1 <= len(brief.insights) <= 7
     assert brief.run_notes.errors, "the logged api_errors must be surfaced into run_notes.errors"

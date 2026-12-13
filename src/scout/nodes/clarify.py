@@ -9,6 +9,7 @@ up and apply a default instead) lives in graph.py per docs/DESIGN.md §7 convent
 
 import logging
 import re
+from typing import Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import interrupt
@@ -40,6 +41,94 @@ def _is_vague(answer: str) -> bool:
     if not low:
         return True
     return any(p.search(low) for p in _VAGUE_PATTERNS)
+
+
+def _refine_role(original_role: str, answer: str) -> str:
+    """Combine a role-clarifying answer with the original role word rather
+    than blindly replacing it.
+
+    - "Software" (role="Engineer") -> "Software Engineer": the answer
+      doesn't mention the role word at all, so append it.
+    - "Civil engineering" (role="Engineer") -> "Civil Engineer": "engineering"
+      already contains "engineer" as a substring, so that word is
+      normalised to the role's own spelling in place, not duplicated.
+    - "Mechanical Engineer" (role="Engineer") -> "Mechanical Engineer"
+      (unchanged): same rule, the word that already matches just gets
+      replaced with itself.
+    """
+    role = original_role.strip()
+    role_low = role.lower()
+    words = answer.strip().split()
+    if not words or not role_low:
+        return answer.strip() or role
+
+    replaced = False
+    result: list[str] = []
+    for w in words:
+        bare = w.strip(".,;:!?")
+        if bare and role_low in bare.lower():
+            result.append(role)
+            replaced = True
+        else:
+            result.append(w)
+
+    if replaced:
+        return " ".join(result)
+    return f"{answer.strip()} {role}".strip()
+
+
+# Country names/abbreviations commonly given as the trailing part of a
+# location answer (e.g. "Austin, USA") - mapped straight to the Adzuna
+# ISO-2 code so that word never ends up inside Adzuna's `where` parameter
+# (docs/DESIGN.md §7: a country name is not a valid `where` value).
+_COUNTRY_NAME_TO_CODE = {
+    "usa": "us", "us": "us", "u.s.": "us", "u.s.a.": "us",
+    "united states": "us", "united states of america": "us", "america": "us",
+    "india": "in",
+    "uk": "gb", "u.k.": "gb", "united kingdom": "gb", "great britain": "gb", "britain": "gb",
+    "england": "gb", "scotland": "gb", "wales": "gb",
+    "canada": "ca",
+    "australia": "au",
+    "germany": "de",
+    "singapore": "sg",
+}
+
+# US state abbreviations/full names (e.g. "Austin, TX") - not a country, but
+# unambiguously implies country="us" the same way "Austin, USA" does.
+_US_STATES = {
+    "al", "ak", "az", "ar", "ca", "co", "ct", "de", "fl", "ga", "hi", "id", "il", "in", "ia",
+    "ks", "ky", "la", "me", "md", "ma", "mi", "mn", "ms", "mo", "mt", "ne", "nv", "nh", "nj",
+    "nm", "ny", "nc", "nd", "oh", "ok", "or", "pa", "ri", "sc", "sd", "tn", "tx", "ut", "vt",
+    "va", "wa", "wv", "wi", "wy", "dc",
+    "alabama", "alaska", "arizona", "arkansas", "california", "colorado", "connecticut",
+    "delaware", "florida", "georgia", "hawaii", "idaho", "illinois", "indiana", "iowa",
+    "kansas", "kentucky", "louisiana", "maine", "maryland", "massachusetts", "michigan",
+    "minnesota", "mississippi", "missouri", "montana", "nebraska", "nevada", "new hampshire",
+    "new jersey", "new mexico", "new york", "north carolina", "north dakota", "ohio",
+    "oklahoma", "oregon", "pennsylvania", "rhode island", "south carolina", "south dakota",
+    "tennessee", "texas", "utah", "vermont", "virginia", "washington", "west virginia",
+    "wisconsin", "wyoming", "district of columbia",
+}
+
+
+def _split_location_country(answer: str) -> tuple[str, Optional[str]]:
+    """Split "Austin, USA" / "Austin, TX" into ("Austin", "us"). Only the
+    segment after the LAST comma is checked against known country names/US
+    states; an unrecognised trailing segment (e.g. "Austin, Travis County")
+    is left alone rather than guessed at - returns (answer as given, None).
+    """
+    if "," not in answer:
+        return answer.strip(), None
+    city_part, _, trailing = answer.rpartition(",")
+    city_part = city_part.strip()
+    trailing_low = trailing.strip().lower()
+    if not city_part or not trailing_low:
+        return answer.strip(), None
+    if trailing_low in _COUNTRY_NAME_TO_CODE:
+        return city_part, _COUNTRY_NAME_TO_CODE[trailing_low]
+    if trailing_low in _US_STATES:
+        return city_part, "us"
+    return answer.strip(), None
 
 
 def _route_question(question: str) -> str | None:
@@ -78,7 +167,18 @@ def _merge_answers(request: HiringRequest, pairs: list[tuple[str, str]]) -> Hiri
         field = _route_question(question)
         if field is None:
             continue  # question wasn't about role/location/country; nothing to apply
-        updates[field] = answer.strip()
+        if field == "role":
+            updates["role"] = _refine_role(request.role, answer)
+        elif field == "location":
+            location, country_code = _split_location_country(answer)
+            updates["location"] = location
+            if country_code:
+                # An explicit country fact from the same answer - never a
+                # guess, only when the trailing segment was a recognised
+                # country name/US state (see _split_location_country).
+                updates["country"] = country_code
+        else:
+            updates[field] = answer.strip()
 
     if not updates:
         return request  # nothing usable came back; route_clarity's round cap handles the rest

@@ -122,11 +122,14 @@ class BriefNarrative(BaseModel):
     )
     insights: list[NarrativeInsight] = Field(
         ...,
-        min_length=4,
+        min_length=1,
         max_length=7,
         description=(
-            "4-7 insights. Must include at least one each of dimension='demand', "
-            "'compensation', and 'skills' — never skip a dimension."
+            "Up to 7 insights (aim for 4-7 when there's enough distinct evidence, but NEVER pad "
+            "or repeat the same point just to reach 4 - a thin market producing fewer, all-distinct "
+            "insights is correct, not an error). Cover demand, compensation, and skills each at "
+            "least once ONLY if you have genuine distinct evidence for each; never invent a second "
+            "insight that just restates an earlier one in different words."
         ),
     )
     outlook_level: Literal["Favourable", "Competitive", "Hard to fill"] = Field(
@@ -222,11 +225,11 @@ class MarketBrief(BaseModel):
     )
     insights: list[Insight] = Field(
         ...,
-        min_length=4,
+        min_length=1,
         max_length=7,
         description=(
-            "4-7 insights. Must include at least one each of dimension='demand', "
-            "'compensation', and 'skills' — never skip a dimension."
+            "Up to 7 insights, deduped by text - never padded with repeated/filler content. A "
+            "thin market (few relevant postings) may legitimately have fewer than 4."
         ),
     )
     recommendations: Recommendations = Field(..., description="Actionable job-title/salary-band/top-skills summary.")

@@ -316,6 +316,35 @@ def _salary_band(stats: Optional[MarketStats]) -> str:
     return "insufficient data to report a salary band"
 
 
+# Below this many relevant postings, every number in the brief is still
+# real (never invented), but too thin a sample to call a *reliable* read on
+# the market - the outlook/summary must say so plainly rather than stating
+# a level/number with the same unqualified confidence as a 60-posting run.
+_LOW_DATA_THRESHOLD = 10
+
+
+def _low_data_caveat(n_relevant: int) -> str:
+    return f"Directional only: just {n_relevant} posting(s) found, too few to judge reliably."
+
+
+def _dedupe_by_text(items: list) -> list:
+    """Drop any item whose `.text` exactly duplicates an earlier one's,
+    keeping the first occurrence - works for both `NarrativeInsight` and
+    `Insight` (both just need a `.text` attribute). Replaces the old
+    "pad with repeated filler text up to 4" behaviour entirely: a thin
+    market now just produces fewer, all-distinct insights instead of
+    duplicates (docs/DESIGN.md §7: never invent/duplicate content)."""
+    seen: set[str] = set()
+    deduped = []
+    for item in items:
+        key = item.text.strip()
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(item)
+    return deduped
+
+
 # A spread (P75/P25) at or above this, with enough disclosed pay to trust it
 # (salary_n >= 5), means compensation varies wildly across postings - no
 # settled market rate - which is itself a sign the role is hard to fill
@@ -351,11 +380,18 @@ def _template_outlook(signals: dict) -> Outlook:
     else:
         level = "Competitive"
 
-    reason = f"{n_relevant} relevant postings, {pct_7d}% from the last 7 days, top-5 employers hold {concentration}% of postings"
-    if wide_spread:
-        reason += f", and disclosed pay spread (P75/P25) is {spread}x - no settled market rate."
+    if n_relevant < _LOW_DATA_THRESHOLD:
+        # Still one of the three levels (decided above, same as any other
+        # run) - just honest that it's not a reliable read on this little
+        # data, instead of stating it with the same confidence a 60-posting
+        # run would get.
+        reason = _low_data_caveat(n_relevant)
     else:
-        reason += "."
+        reason = f"{n_relevant} relevant postings, {pct_7d}% from the last 7 days, top-5 employers hold {concentration}% of postings"
+        if wide_spread:
+            reason += f", and disclosed pay spread (P75/P25) is {spread}x - no settled market rate."
+        else:
+            reason += "."
     return Outlook(level=level, reason=reason)
 
 
@@ -442,16 +478,10 @@ def _template_brief(
                 n_postings=0,
             )
         )
-    insights = insights[:7]
-    while len(insights) < 4:
-        insights.append(
-            Insight(
-                dimension="demand",
-                text=f"{n_relevant} relevant postings underpin this brief (n={n_relevant}).",
-                confidence=confidence_for(n_relevant),
-                n_postings=n_relevant,
-            )
-        )
+    # No filler: dedupe (never duplicate the same text twice), then cap at 7 -
+    # never padded back up to a minimum of 4. A thin market just produces
+    # fewer, all-distinct insights instead.
+    insights = _dedupe_by_text(insights)[:7]
 
     summary = (
         f"{n_relevant} relevant postings were analysed for this role, with {pct_7d}% posted in "
@@ -462,6 +492,8 @@ def _template_brief(
             else "Too few postings disclosed pay to report a salary band."
         )
     )
+    if n_relevant < _LOW_DATA_THRESHOLD:
+        summary = f"{summary.rstrip()} {_low_data_caveat(n_relevant)}"
 
     recommendations = Recommendations(
         job_title=request_role,
@@ -618,6 +650,19 @@ def write_brief(state: AgentState, config=None) -> dict:
         ni.model_copy(update={"text": _substitute_salary_placeholders(ni.text, placeholder_values)})
         for ni in narrative.insights
     ]
+    # No filler: dedupe exact-text duplicates the LLM produced (never padded
+    # back up - a thin market is allowed to end up with fewer insights).
+    narrative_insights = _dedupe_by_text(narrative_insights)
+
+    n_relevant = signals["n_relevant"]
+    outlook_reason = narrative.outlook_reason
+    if n_relevant < _LOW_DATA_THRESHOLD:
+        # Code-enforced regardless of what the LLM wrote (same reasoning as
+        # confidence/n_postings never trusting the LLM's own guess): this
+        # caveat must always be present on a thin market, not just when the
+        # model happens to remember to phrase it.
+        outlook_reason = _low_data_caveat(n_relevant)
+        summary = f"{summary.rstrip()} {_low_data_caveat(n_relevant)}"
 
     recommendations = Recommendations(
         job_title=narrative.recommended_title or request.role,
@@ -630,7 +675,7 @@ def write_brief(state: AgentState, config=None) -> dict:
         summary=summary,
         insights=_assemble_insights(narrative_insights, stats, skills),
         recommendations=recommendations,
-        outlook=Outlook(level=narrative.outlook_level, reason=narrative.outlook_reason),
+        outlook=Outlook(level=narrative.outlook_level, reason=outlook_reason),
         run_notes=run_notes,
         generated_at=datetime.now(timezone.utc).isoformat(),
     )

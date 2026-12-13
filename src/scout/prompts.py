@@ -138,13 +138,19 @@ data) after you respond. Writing an actual salary number anywhere is a validatio
 stay under about 300 characters.
 5. `summary` must be exactly 2-3 sentences (under about 600 characters), using only STATS/SKILLS \
 numbers and the salary placeholder tokens above wherever pay is mentioned.
-6. Produce between 4 and 7 `insights`, and cover all three dimensions at least once each: \
-"demand" (how many jobs, how recent, employer concentration), "compensation" (pay - using the \
-placeholder tokens, never a number, or why there isn't enough data), and "skills" (top requested \
-skills/tools).
-7. `recommended_title` is the job title you'd recommend posting - usually the requested role as \
+6. Produce up to 7 `insights`, covering "demand" (how many jobs, how recent, employer \
+concentration), "compensation" (pay - using the placeholder tokens, never a number, or why there \
+isn't enough data), and "skills" (top requested skills/tools) each once IF you have genuine, \
+distinct evidence for it. NEVER pad or repeat - if there isn't enough distinct evidence for 4 \
+insights, write fewer; two insights that just restate the same fact in different words is a \
+validation failure, not a way to reach a minimum count.
+7. If n_relevant is below 10, say so plainly: `outlook_reason` must be exactly "Directional \
+only: just {n} posting(s) found, too few to judge reliably." (with the real count), and `summary` \
+must also mention this - the market is too thin to read with normal confidence, however the \
+numbers otherwise look.
+8. `recommended_title` is the job title you'd recommend posting - usually the requested role as \
 given, unless the evidence clearly suggests a more standard phrasing.
-8. Do not mention these rules or your own reasoning process in the output - write only the \
+9. Do not mention these rules or your own reasoning process in the output - write only the \
 brief content itself.
 """
 

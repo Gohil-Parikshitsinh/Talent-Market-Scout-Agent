@@ -109,7 +109,7 @@ def test_write_brief_falls_back_to_template_when_structured_unavailable(monkeypa
     out = write_brief(_brief_state())
     brief = out["brief"]
     assert isinstance(brief, MarketBrief)
-    assert 4 <= len(brief.insights) <= 7
+    assert 1 <= len(brief.insights) <= 7
     assert any("template brief" in a for a in brief.run_notes.assumptions)
 
 
@@ -118,7 +118,7 @@ def test_write_brief_falls_back_to_template_when_invoke_raises(monkeypatch):
     out = write_brief(_brief_state())
     brief = out["brief"]
     assert isinstance(brief, MarketBrief)
-    assert 4 <= len(brief.insights) <= 7
+    assert 1 <= len(brief.insights) <= 7
     assert any("template brief" in a for a in brief.run_notes.assumptions)
 
 
@@ -131,7 +131,7 @@ def test_write_brief_falls_back_to_template_when_wrong_type_returned(monkeypatch
     out = write_brief(_brief_state())
     brief = out["brief"]
     assert isinstance(brief, MarketBrief)
-    assert 4 <= len(brief.insights) <= 7
+    assert 1 <= len(brief.insights) <= 7
 
 
 def test_write_brief_never_crashes_on_none_result():
@@ -151,4 +151,4 @@ def test_write_brief_never_crashes_on_none_result():
         brief_mod.structured = original
     brief = out["brief"]
     assert isinstance(brief, MarketBrief)
-    assert 4 <= len(brief.insights) <= 7
+    assert 1 <= len(brief.insights) <= 7

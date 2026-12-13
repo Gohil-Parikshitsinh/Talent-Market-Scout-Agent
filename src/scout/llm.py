@@ -357,13 +357,9 @@ def _fill_brief_narrative(raw_text: str) -> dict:
                 "text": f"{s.get('name')} was mentioned in {s.get('n_postings')} postings ({s.get('pct')}%) (n={s.get('n_postings')}).",
             }
         )
-    while len(insights) < 4:
-        insights.append(
-            {
-                "dimension": "demand",
-                "text": f"{n_relevant} relevant postings underpin this brief (n={n_relevant}).",
-            }
-        )
+    # No filler: unlike the old behaviour, never pad back up to a minimum of
+    # 4 - a thin market (few/no skills extracted) just produces fewer,
+    # all-distinct insights (docs/DESIGN.md §7: never invent/duplicate content).
 
     # Same rubric as prompts.OUTLOOK_RUBRIC / nodes/brief.py's _template_outlook:
     # demand signals only, plus pay spread once salary_n >= 5 - never decided
@@ -380,14 +376,22 @@ def _fill_brief_narrative(raw_text: str) -> dict:
     else:
         level = "Competitive"
 
+    # Deliberately NOT special-cased for n_relevant < 10 here: write_brief
+    # always code-overwrites outlook.reason (and appends to summary) with the
+    # exact "Directional only..." caveat in that case, regardless of what
+    # this mock (or a real Gemini response) wrote - adding it here too would
+    # just duplicate the sentence in the final brief.
+    summary = (
+        f"{n_relevant} relevant postings were found for {role} in {location}, with {pct_7d}% "
+        f"posted in the last 7 days."
+    )
+    outlook_reason = f"n_relevant={n_relevant}, top-5 employer share={top5_share}%."
+
     return {
-        "summary": (
-            f"{n_relevant} relevant postings were found for {role} in {location}, with {pct_7d}% "
-            f"posted in the last 7 days."
-        ),
+        "summary": summary,
         "insights": insights,
         "outlook_level": level,
-        "outlook_reason": f"n_relevant={n_relevant}, top-5 employer share={top5_share}%.",
+        "outlook_reason": outlook_reason,
         "recommended_title": role,
     }
 
