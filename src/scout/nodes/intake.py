@@ -17,7 +17,8 @@ import logging
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.config import get_config, get_store
 
-from ..llm import structured
+from .. import config
+from ..llm import QuotaExhaustedError, structured
 from ..prompts import INTAKE_SYSTEM_PROMPT
 from ..state import AgentState, HiringRequest
 
@@ -73,9 +74,12 @@ def intake(state: AgentState) -> dict:
             request = llm.invoke(
                 [SystemMessage(content=INTAKE_SYSTEM_PROMPT), HumanMessage(content=raw_input)]
             )
-        except Exception:
-            # Never raise out of a node for an external-call failure (docs/DESIGN.md §7).
-            logger.exception("intake: structured parse of raw_input failed")
+        except QuotaExhaustedError:
+            raise  # every model in the chain is quota-exhausted; let cli.py/app.py handle it
+        except Exception as exc:
+            # Never raise out of a node for an external-call failure (docs/DESIGN.md §7). One
+            # quiet line, not a traceback, unless LOG_LEVEL=DEBUG.
+            logger.warning("intake: structured parse of raw_input failed (%s)", exc, exc_info=config.DEBUG_LOGS)
             request = None
 
     if request is None:

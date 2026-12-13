@@ -25,7 +25,21 @@ SCOUT_MODE = os.getenv("SCOUT_MODE", "mock")
 # Read with safe empty-string/default fallbacks so SCOUT_MODE=mock never
 # requires a real .env to exist at all.
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
-LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.0-flash")
+
+# Comma-separated, in priority order: the free tier allows only ~20 requests
+# per day *per model*, so `llm.py` builds one `ChatGoogleGenerativeAI` per
+# entry here and chains them with `.with_fallbacks()` - a 429 (quota
+# exhausted) or any other failure on one model automatically moves to the
+# next, and only raises `QuotaExhaustedError` once every model in the chain
+# has been tried and failed on quota.
+LLM_MODELS = [m.strip() for m in os.getenv("LLM_MODELS", "gemini-2.0-flash,gemini-1.5-flash").split(",") if m.strip()]
+
+# "DEBUG" keeps full tracebacks on quiet, expected LLM/API failures (every
+# node logs those as a one-line `logger.warning(..., exc_info=DEBUG_LOGS)`
+# rather than `logger.exception`, so a normal run's log never prints one);
+# anything else (the default) keeps logs to that one line.
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO")
+DEBUG_LOGS = LOG_LEVEL.upper() == "DEBUG"
 
 # --- Adzuna Jobs API ---------------------------------------------------------
 ADZUNA_APP_ID = os.getenv("ADZUNA_APP_ID", "")
@@ -52,14 +66,25 @@ MAX_FETCH_RETRIES = 2
 # apply a documented default rather than ask forever (no infinite HITL loop).
 MAX_CLARIFY_ROUNDS = 2
 
-# Postings per LLM skill-extraction batch. Keeps each analyse_batch prompt
-# small/cheap regardless of how many postings were fetched (docs/DESIGN.md §2:
-# "Batch analysis when postings > 200 (we batch always, ~40 per batch)").
-BATCH_SIZE = 40
+# Postings per LLM skill-extraction batch. Raised from the original 40 to
+# 100 (quota-efficiency pass): with a free tier of ~20 requests/day/model, a
+# whole run's skill extraction should cost one call for a typical ~100-ish
+# posting result set, not several — still well within "batch always" (docs/DESIGN.md
+# §2), just a bigger batch.
+BATCH_SIZE = 100
 
 # Guard on the agent<->tools loop so a confused model can't call search_jobs
 # forever and burn the whole Adzuna/Gemini quota on one run.
 MAX_TOOL_CALLS = 8
+
+# Hard cap on how many times the `agent` node may actually call the LLM in
+# one agent<->tools search pass (quota-efficiency pass), regardless of
+# MAX_TOOL_CALLS: the agent prompt asks the model to issue every title
+# variant's search_jobs call together as parallel tool calls in one turn, so
+# round 1 should cover everything and round 2 only needs to confirm nothing
+# is left (or do one page-2 follow-up) — two real LLM calls per pass, never
+# more, even if a confused model would otherwise keep calling tools forever.
+MAX_AGENT_ROUNDS = 2
 
 # Adzuna results-per-page requested on each call.
 RESULTS_PER_PAGE = 50

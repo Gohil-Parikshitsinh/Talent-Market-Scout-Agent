@@ -10,7 +10,7 @@ import logging
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from .. import config
-from ..llm import structured
+from ..llm import QuotaExhaustedError, structured
 from ..prompts import PLAN_SYSTEM_PROMPT
 from ..state import AgentState, SearchPlan
 
@@ -28,8 +28,10 @@ def plan_search(state: AgentState) -> dict:
     if llm is not None:
         try:
             plan = llm.invoke([SystemMessage(content=PLAN_SYSTEM_PROMPT), HumanMessage(content=context)])
-        except Exception:
-            logger.exception("plan_search: structured call failed")
+        except QuotaExhaustedError:
+            raise
+        except Exception as exc:
+            logger.warning("plan_search: structured call failed (%s)", exc, exc_info=config.DEBUG_LOGS)
             plan = None
 
     if plan is None:

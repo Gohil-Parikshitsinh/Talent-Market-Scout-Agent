@@ -27,6 +27,7 @@ from langgraph.types import Command
 
 from src.scout import config as scout_config
 from src.scout.graph import build_graph
+from src.scout.llm import QuotaExhaustedError, quota_exhausted_message
 from src.scout.render import render_brief
 
 st.set_page_config(page_title="Talent Market Scout", page_icon="\U0001F50D", layout="wide")
@@ -71,6 +72,18 @@ def _init_session_state() -> None:
 
 def _run_config() -> dict:
     return {"configurable": {"thread_id": st.session_state.thread_id, "user_id": st.session_state.user_id}}
+
+
+def _invoke_or_show_quota_error(invoke):
+    """Run one `graph.invoke(...)` call, the same clean way both call sites
+    below need: if every model in LLM_MODELS is quota-exhausted, show the
+    one-line message (no traceback) and stop this interaction rather than
+    rendering a half-finished result."""
+    try:
+        return invoke()
+    except QuotaExhaustedError:
+        st.error(quota_exhausted_message())
+        st.stop()
 
 
 def _handle_result(result: dict) -> None:
@@ -143,7 +156,9 @@ def main() -> None:
         st.session_state.final_state = None
         st.session_state.clarify_round = 0
         with st.spinner("Reading the request…"):
-            result = graph.invoke({"raw_input": st.session_state.raw_input}, _run_config())
+            result = _invoke_or_show_quota_error(
+                lambda: graph.invoke({"raw_input": st.session_state.raw_input}, _run_config())
+            )
         _handle_result(result)
         st.rerun()
 
@@ -156,7 +171,7 @@ def main() -> None:
             resume_submitted = st.form_submit_button("Submit answers")
         if resume_submitted:
             with st.spinner("Thinking…"):
-                result = graph.invoke(Command(resume=answers), _run_config())
+                result = _invoke_or_show_quota_error(lambda: graph.invoke(Command(resume=answers), _run_config()))
             _handle_result(result)
             st.rerun()
 

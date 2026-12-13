@@ -91,7 +91,7 @@ calls tools, extracts skills, writes prose. The brief prompt may use ONLY number
 
 ### Fixed thresholds (keep in `src/scout/config.py`)
 - `MIN_POSTINGS = 30`, `MAX_FETCH_RETRIES = 2`, `MAX_CLARIFY_ROUNDS = 2`
-- `BATCH_SIZE = 40`, `MAX_TOOL_CALLS = 8`, `RESULTS_PER_PAGE = 50`
+- `BATCH_SIZE = 100`, `MAX_TOOL_CALLS = 8`, `MAX_AGENT_ROUNDS = 2`, `RESULTS_PER_PAGE = 50`
 - Confidence: n ≥ 30 → High, 10–29 → Medium, < 10 → Low (computed in code, LLM can't override)
 - Salary stats only if ≥ 5 postings disclose pay; `salary_is_predicted=1` counts as NOT disclosed
 - Salary normalisation: value < 500 → hourly ×2080; 500–20000 (non-INR) → monthly ×12; report annual
@@ -219,7 +219,7 @@ talent-market-scout/
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env              # fill GOOGLE_API_KEY, ADZUNA_APP_ID, ADZUNA_APP_KEY, LLM_MODEL
+cp .env.example .env              # fill GOOGLE_API_KEY, ADZUNA_APP_ID, ADZUNA_APP_KEY, LLM_MODELS
 python scripts/check_keys.py
 python cli.py "Data Analyst, Bangalore"
 streamlit run app.py

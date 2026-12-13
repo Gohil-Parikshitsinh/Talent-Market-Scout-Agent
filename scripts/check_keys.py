@@ -12,7 +12,8 @@ def check_gemini() -> None:
     from langchain_google_genai import ChatGoogleGenerativeAI
 
     api_key = os.environ.get("GOOGLE_API_KEY")
-    model = os.environ.get("LLM_MODEL", "gemini-2.0-flash")
+    models = [m.strip() for m in os.environ.get("LLM_MODELS", "gemini-2.0-flash").split(",") if m.strip()]
+    model = models[0] if models else "gemini-2.0-flash"
     if not api_key:
         raise RuntimeError("GOOGLE_API_KEY not set")
 

@@ -19,6 +19,7 @@ from pathlib import Path
 from langgraph.types import Command
 
 from src.scout.graph import build_graph
+from src.scout.llm import QuotaExhaustedError, quota_exhausted_message
 from src.scout.render import save_brief
 
 
@@ -89,7 +90,13 @@ def main() -> None:
         raise SystemExit(1)
 
     raw_input = " ".join(sys.argv[1:])
-    final_state = run(raw_input)
+    try:
+        final_state = run(raw_input)
+    except QuotaExhaustedError:
+        # Clean one-line exit, no traceback: every model in LLM_MODELS is
+        # quota-exhausted, so there's nothing more this run can do.
+        print(quota_exhausted_message())
+        raise SystemExit(1)
 
     print("\n--- Request understood ---")
     print(final_state.get("request"))

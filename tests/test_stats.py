@@ -167,14 +167,14 @@ def test_fan_out_exact_batch_count_for_200plus_postings():
     (not just "more than one", the looser check above). The raw fixture has
     265 records (250 unique after dedup, 15 duplicate ids) — fan_out itself
     doesn't dedupe (that's collect_and_dedupe/compute_stats's job), so at
-    BATCH_SIZE=40 it must dispatch exactly ceil(265/40) == 7 Send()s."""
+    BATCH_SIZE=100 it must dispatch exactly ceil(265/100) == 3 Send()s."""
     import math
 
     postings = _load_fixture_postings()
     assert len(postings) > 200
     sends = fan_out(_base_state(postings))
     expected_batches = math.ceil(len(postings) / config.BATCH_SIZE)
-    assert expected_batches == 7
+    assert expected_batches == 3
     assert len(sends) == expected_batches
     sizes = [len(send.arg["batch"]) for send in sends]
     assert sizes[:-1] == [config.BATCH_SIZE] * (len(sizes) - 1), "every batch but the last must be full-sized"

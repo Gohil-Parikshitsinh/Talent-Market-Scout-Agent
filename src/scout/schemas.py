@@ -15,7 +15,7 @@ output is guided by them (langchain passes them through as the JSON-schema
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
@@ -187,6 +187,14 @@ class RunNotes(BaseModel):
     fetch_attempts: int = Field(..., description="How many broaden+refetch cycles ran (capped at MAX_FETCH_RETRIES).")
     assumptions: list[str] = Field(default_factory=list, description="Every default/broaden decision made during the run.")
     errors: list[str] = Field(default_factory=list, description="Every external-call failure logged during the run.")
+    model_used: Optional[str] = Field(
+        None,
+        description=(
+            "Which configured Gemini model (from LLM_MODELS) actually answered this run's LLM "
+            "calls, via the fallback chain in llm.py — visible here so a human can tell whether "
+            "a fallback model had to step in. None in mock mode, or if no live call ever succeeded."
+        ),
+    )
 
 
 class MarketBrief(BaseModel):

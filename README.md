@@ -168,7 +168,7 @@ pytest -q
 | `collect_and_dedupe` | Dedupes postings (by id, then title+company+city), drops irrelevant titles, logs API errors | code |
 | `broaden_plan` | Widens title variants / location / recency on a thin market | code |
 | `compute_stats` | Counts, recency %, top employers, salary normalisation + percentiles, confidence — **no LLM ever touches these numbers** | code |
-| `analyse_batch` (×N via `Send`) | Extracts raw skill mentions from one batch (`BATCH_SIZE`=40) of postings | LLM (structured output) |
+| `analyse_batch` (×N via `Send`) | Extracts raw skill mentions from one batch (`BATCH_SIZE`=100) of postings | LLM (structured output) |
 | `merge_analysis` | Alias-merges skill names, counts each skill once per posting, ranks top 15 | code |
 | `write_brief` | Builds evidence, asks the LLM for a `MarketBrief`, validates every number in it against the evidence, retries once, falls back to a deterministic template if still invalid/unavailable | LLM (structured output) + code validation/overwrite/fallback |
 | `render` | Terminal no-op; `cli.py`/`app.py` call `render.save_brief`/`render_brief` to actually write `brief.json`/`brief.md` | code |
@@ -242,14 +242,27 @@ graph gives up and proceeds with a logged default instead of looping forever.
   with `salary_is_predicted=true` counts as **not** disclosed, since it's the source's own
   machine-learning guess rather than an employer-stated figure. Values outside 1.5×IQR are
   dropped before computing the reported median/P25/P75.
-- **Batching:** skill extraction always runs in `BATCH_SIZE` (40)-posting batches via a
+- **Batching:** skill extraction always runs in `BATCH_SIZE` (100)-posting batches via a
   `Send`-based map-reduce (`fan_out` → `analyse_batch` ×N → `merge_analysis`), regardless of
   total posting count, so prompts stay small and cheap whether there are 20 postings or 250.
 - **Retry/broaden caps:** clarify pauses at most `MAX_CLARIFY_ROUNDS` (2) times; the
   agent↔tools search loop fetches/refetches at most `MAX_FETCH_RETRIES` (2) broaden attempts
-  (with its own `MAX_TOOL_CALLS`=8 guard per search pass); `write_brief` retries its
-  structured-output call at most once before falling back to the template. Every cap is a
-  named constant in `src/scout/config.py`, not a magic number in a node.
+  (with its own `MAX_TOOL_CALLS`=8 and `MAX_AGENT_ROUNDS`=2 guards per search pass — the agent
+  prompt asks the model to issue every title variant's search as parallel tool calls in one
+  turn, so two real LLM calls per pass is the normal case, not a rarely-hit ceiling);
+  `write_brief` retries its structured-output call at most once before falling back to the
+  template. Every cap is a named constant in `src/scout/config.py`, not a magic number in a
+  node.
+- **Quota-efficient model fallback chain:** the free tier allows only ~20 requests/day *per
+  model*. `LLM_MODELS` (`.env`, comma-separated, priority order) is used to build one
+  `ChatGoogleGenerativeAI` per model, chained with LangChain's `.with_fallbacks()` for both the
+  structured-output and `bind_tools` paths (`src/scout/llm.py`) — a 429 or any other failure on
+  one model automatically moves to the next, and whichever model actually answered is recorded
+  in the brief's run notes. If every configured model returns a 429, the chain raises
+  `QuotaExhaustedError`; `cli.py`/`app.py` catch it specifically and print one clean line
+  ("⚠ Gemini free-tier quota used up...") instead of a traceback. A typical run costs about 7
+  LLM calls total (intake, clarity, plan, ≤2 agent search rounds, 1 skill-extraction batch, 1
+  brief) — comfortably inside the daily quota.
 
 ## Known limitations
 

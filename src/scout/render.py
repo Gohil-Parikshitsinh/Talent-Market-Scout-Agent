@@ -93,6 +93,8 @@ def render_brief(brief: MarketBrief) -> str:
     lines.append("")
     lines.append(f"- **Postings analysed:** {brief.run_notes.postings_analysed}")
     lines.append(f"- **Fetch attempts (broaden cycles):** {brief.run_notes.fetch_attempts}")
+    if brief.run_notes.model_used:
+        lines.append(f"- **Answered by model:** {brief.run_notes.model_used}")
     if brief.run_notes.questions_asked:
         lines.append("- **Questions asked:**")
         for qa in brief.run_notes.questions_asked:

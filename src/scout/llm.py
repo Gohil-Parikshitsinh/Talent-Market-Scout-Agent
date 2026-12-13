@@ -2,9 +2,26 @@
 or a deterministic offline stand-in (docs/DESIGN.md §11 — no live calls except in
 Phase 7, done by a human with real keys).
 
-Everything downstream (nodes) only ever calls `get_llm()` or `structured(Model)`
-and never imports `langchain_google_genai` directly, so the mock/live switch
-stays in exactly one file.
+Everything downstream (nodes) only ever calls `structured(Model)` or
+`bind_tools_with_fallback(tools)` (the agent<->tools search loop's one use of
+tool-calling) and never imports `langchain_google_genai` directly, so the
+mock/live switch stays in exactly one file. `get_llm()` still exists for the
+rare caller that just needs *a* chat model (e.g. `scripts/check_keys.py`),
+but returns only the first configured model, unchained — the two functions
+above are what build the full `config.LLM_MODELS` fallback chain.
+
+--------------------------------------------------------------------------
+Quota-efficiency (free tier: ~20 requests/day/model)
+--------------------------------------------------------------------------
+`structured()`/`bind_tools_with_fallback()` build one bound/structured
+runnable per model in `config.LLM_MODELS` and chain them with LangChain's
+`.with_fallbacks()`: a 429 (or any other failure) on one model automatically
+tries the next. If every model in the chain fails with a quota/429 error,
+the chain raises `QuotaExhaustedError` instead of the raw underlying
+exception — deliberately NOT caught by any node's own try/except (every node
+re-raises it before its generic `except Exception` catch), so it propagates
+all the way up to `cli.py`/`app.py`, which print one clean line and exit
+instead of degrading node-by-node into a confusing, quota-less brief.
 
 --------------------------------------------------------------------------
 Mock structured-output contract (how `with_structured_output` fakes a model)
@@ -41,7 +58,7 @@ queue and returns them as `AIMessage.tool_calls`. Usage from Phase 2 code
     TOOL_SCRIPT.push([
         {"name": "search_jobs", "args": {"what": "data analyst", "where": "Bangalore"}, "id": "call_1"},
     ])
-    bound = get_llm().bind_tools([search_jobs])
+    bound = bind_tools_with_fallback([search_jobs])
     ai_msg = bound.invoke(messages)          # ai_msg.tool_calls == the pushed list
     # Queue is FIFO; push one batch per expected agent turn. When the queue is
     # empty, .invoke() returns an AIMessage with tool_calls=[] — the signal the
@@ -55,7 +72,7 @@ import json
 import logging
 import re
 import types as _types
-from typing import Any, List, Literal, Optional, Union, get_args, get_origin
+from typing import Any, Callable, List, Literal, Optional, Union, get_args, get_origin
 
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
@@ -483,39 +500,171 @@ class MockChatModel(BaseChatModel):
 _mock_singleton: Optional[MockChatModel] = None
 
 
-def get_llm():
-    """Return the chat model to use, chosen once per call by `config.SCOUT_MODE`.
+class QuotaExhaustedError(RuntimeError):
+    """Raised when every model in `config.LLM_MODELS` has returned a
+    quota/429 error for the same call.
 
-    Mock is the default (docs/DESIGN.md §11): no key, no network, fully
-    deterministic. Live wraps ChatGoogleGenerativeAI with an InMemoryRateLimiter
-    sized for the Gemini free tier plus retry, and is only ever exercised by a
-    human running Phase 7 with real keys.
+    Deliberately a distinct exception type, not folded into the generic
+    "LLM call failed, degrade gracefully" path every node already handles:
+    there's no point a node quietly falling back to a template/heuristic
+    when the real reason is "the whole free tier's daily quota is spent" —
+    that's worth stopping the run and saying so clearly, not hiding behind
+    an otherwise-unexplained degraded brief. Every node re-raises this
+    before its own generic `except Exception` catch, so it propagates all
+    the way up to `cli.py`/`app.py`.
     """
-    if config.SCOUT_MODE == "live":
-        from langchain_google_genai import ChatGoogleGenerativeAI
-        from langchain_core.rate_limiters import InMemoryRateLimiter
 
-        # Free-tier Gemini is rate-limited per-minute; ~1 request every 4s
-        # with a small burst allowance keeps us comfortably under it.
-        rate_limiter = InMemoryRateLimiter(
-            requests_per_second=0.25,
-            check_every_n_seconds=0.1,
-            max_bucket_size=2,
-        )
-        # Return the raw chat model (not .with_retry()) so bind_tools() and
-        # with_structured_output() stay available; retries come from max_retries.
-        # max_output_tokens caps generation length so a degenerate/runaway
-        # completion (observed once in live testing: Gemini looping instead
-        # of terminating while filling out a big schema) can't run forever -
-        # it hits this cap and returns instead of hanging indefinitely.
-        return ChatGoogleGenerativeAI(
-            model=config.LLM_MODEL,
+
+def _hours_until_quota_reset() -> int:
+    """Gemini's free-tier daily quota resets at midnight Pacific time (where
+    Google's own usage dashboards report it) — a rough "try again in ~Xh"
+    estimate for the user, not a guarantee."""
+    from datetime import datetime, timedelta
+
+    try:
+        from zoneinfo import ZoneInfo
+
+        now_pt = datetime.now(ZoneInfo("America/Los_Angeles"))
+    except Exception:
+        # No tzdata available (rare, some minimal Windows/container installs) -
+        # fall back to naive UTC so this never crashes the quota-error path.
+        now_pt = datetime.utcnow()
+    tomorrow_midnight = (now_pt + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    remaining_hours = (tomorrow_midnight - now_pt).total_seconds() / 3600
+    return max(1, round(remaining_hours))
+
+
+def quota_exhausted_message() -> str:
+    """The one clean line `cli.py`/`app.py` show when `QuotaExhaustedError`
+    propagates all the way up — no traceback, just this."""
+    hours = _hours_until_quota_reset()
+    return (
+        f"⚠ Gemini free-tier quota used up for all configured models. Try again in ~{hours}h "
+        "or add another model to LLM_MODELS."
+    )
+
+
+def _is_quota_error(exc: BaseException) -> bool:
+    """Best-effort sniff for a 429/RESOURCE_EXHAUSTED response. Matched on
+    the exception's class name + message text rather than a specific
+    exception type: langchain-google-genai/google-genai have changed which
+    concrete exception class they raise for this across versions, but the
+    text ("429", "RESOURCE_EXHAUSTED", "quota") has stayed stable."""
+    text = f"{type(exc).__name__} {exc}".lower()
+    return any(s in text for s in ("429", "resourceexhausted", "resource_exhausted", "quota", "rate limit"))
+
+
+# Last model in `config.LLM_MODELS` that actually answered a live call
+# (whichever one the fallback chain landed on) — surfaced in the brief's
+# run notes (`nodes/brief.py:write_brief`) so a human can see which model in
+# the chain is actually being used. None in mock mode, or before any live
+# call has succeeded yet. A plain module global (not thread-local): this
+# project's graph runs synchronously, one call at a time.
+_last_model_used: Optional[str] = None
+
+
+def get_last_model_used() -> Optional[str]:
+    return _last_model_used
+
+
+def _record_model_used(name: str) -> None:
+    global _last_model_used
+    _last_model_used = name
+
+
+def _live_chat_models() -> list:
+    """One `ChatGoogleGenerativeAI` per `config.LLM_MODELS` entry, in the
+    configured priority order, sharing one rate limiter (paces calls overall;
+    each model has its own independent free-tier quota, but there's no reason
+    to hammer the API faster than this regardless of which one answers).
+    """
+    from langchain_google_genai import ChatGoogleGenerativeAI
+    from langchain_core.rate_limiters import InMemoryRateLimiter
+
+    # Free-tier Gemini is rate-limited per-minute; ~1 request every 4s
+    # with a small burst allowance keeps us comfortably under it.
+    rate_limiter = InMemoryRateLimiter(
+        requests_per_second=0.25,
+        check_every_n_seconds=0.1,
+        max_bucket_size=2,
+    )
+    # Not .with_retry() so bind_tools()/with_structured_output() stay
+    # available on each model; retries come from max_retries. max_output_tokens
+    # caps generation length so a degenerate/runaway completion (observed
+    # once in live testing: Gemini looping instead of terminating while
+    # filling out a big schema) can't run forever - it hits this cap and
+    # returns instead of hanging indefinitely.
+    return [
+        ChatGoogleGenerativeAI(
+            model=name,
             temperature=0,
             google_api_key=config.GOOGLE_API_KEY or None,
             rate_limiter=rate_limiter,
             max_retries=3,
             max_output_tokens=2048,
         )
+        for name in config.LLM_MODELS
+    ]
+
+
+def _chain_with_fallbacks(bind: Callable[[Any], Runnable]) -> Runnable:
+    """Shared machinery behind `structured()`/`bind_tools_with_fallback()`:
+    apply `bind` (`lambda m: m.with_structured_output(cls)` or `lambda m:
+    m.bind_tools(tools)`) to every model in `config.LLM_MODELS`, tag each one
+    so a successful call records which model answered
+    (`_record_model_used`), chain them in order with `.with_fallbacks()` (a
+    429 or any other failure on one model moves to the next), and translate
+    a chain where every model failed on quota into `QuotaExhaustedError`
+    instead of the raw underlying exception.
+    """
+    models = _live_chat_models()
+    if not models:
+        raise RuntimeError("LLM_MODELS is empty; configure at least one Gemini model id")
+
+    def _tagged(name: str, runnable: Runnable) -> Runnable:
+        def _invoke(x):
+            result = runnable.invoke(x)
+            _record_model_used(name)
+            return result
+
+        return RunnableLambda(_invoke)
+
+    tagged = [_tagged(name, bind(m)) for name, m in zip(config.LLM_MODELS, models)]
+    primary, *fallbacks = tagged
+    chain = primary.with_fallbacks(fallbacks) if fallbacks else primary
+
+    def _invoke_with_quota_detection(x):
+        try:
+            return chain.invoke(x)
+        except Exception as exc:
+            if _is_quota_error(exc):
+                raise QuotaExhaustedError(
+                    "Gemini free-tier quota used up for all configured models "
+                    f"({', '.join(config.LLM_MODELS)})."
+                ) from exc
+            raise
+
+    return RunnableLambda(_invoke_with_quota_detection)
+
+
+def get_llm():
+    """Return *a* chat model, chosen once per call by `config.SCOUT_MODE`.
+
+    Mock is the default (docs/DESIGN.md §11): no key, no network, fully
+    deterministic. Live returns only the first configured model
+    (`config.LLM_MODELS[0]`), unchained — nothing in this project calls
+    `.invoke()` on the bare result of `get_llm()` in live mode (only
+    `scripts/check_keys.py`'s sanity check does, deliberately against just
+    one model). `structured()`/`bind_tools_with_fallback()` below are what
+    build the full fallback chain across every configured model; use those
+    instead of `get_llm().with_structured_output(...)`/`.bind_tools(...)`
+    directly whenever quota-resilience matters.
+    """
+    if config.SCOUT_MODE == "live":
+        models = _live_chat_models()
+        if not models:
+            raise RuntimeError("LLM_MODELS is empty; configure at least one Gemini model id")
+        return models[0]
 
     global _mock_singleton
     if _mock_singleton is None:
@@ -524,23 +673,41 @@ def get_llm():
 
 
 def structured(model_cls: type[BaseModel]):
-    """`get_llm().with_structured_output(model_cls)`, retried in live mode.
+    """Structured-output runnable for `model_cls`. In live mode, chains
+    `with_structured_output(model_cls)` across every model in
+    `config.LLM_MODELS` with `.with_fallbacks()` (see `_chain_with_fallbacks`)
+    so a 429 or any other failure on one model automatically moves to the
+    next; raises `QuotaExhaustedError` only if every model in the chain fails
+    on quota. Mock mode is unchanged: the single scripted mock model.
 
-    Returns None if *building* the structured-output runnable itself fails
-    (e.g. an incompatible schema) so the caller can fall back to a heuristic
-    default — nodes still need their own try/except around `.invoke(...)`
-    for runtime failures (bad model output, API errors), since those can only
-    happen once real input is supplied.
+    Returns None if *building* the runnable itself fails (e.g. an
+    incompatible schema) so the caller can fall back to a heuristic default —
+    nodes still need their own try/except around `.invoke(...)` for runtime
+    failures (bad model output, API errors, `QuotaExhaustedError`), since
+    those can only happen once real input is supplied.
     """
     try:
-        llm = get_llm()
-        runnable = llm.with_structured_output(model_cls)
         if config.SCOUT_MODE == "live":
-            runnable = runnable.with_retry(stop_after_attempt=3)
-        return runnable
-    except Exception:
-        logger.exception(
-            "structured(%s): failed to build structured-output runnable",
+            return _chain_with_fallbacks(lambda m: m.with_structured_output(model_cls))
+        return get_llm().with_structured_output(model_cls)
+    except Exception as exc:
+        logger.warning(
+            "structured(%s): failed to build structured-output runnable (%s)",
             getattr(model_cls, "__name__", model_cls),
+            exc,
+            exc_info=config.DEBUG_LOGS,
         )
         return None
+
+
+def bind_tools_with_fallback(tools: list) -> Runnable:
+    """`bind_tools(tools)`, chained across every model in `config.LLM_MODELS`
+    with `.with_fallbacks()` exactly like `structured()` above (see
+    `_chain_with_fallbacks`) — the agent<->tools search loop's one use of
+    tool-calling needs the same 429-resilience. Mock mode returns the same
+    single scripted model as before (`get_llm().bind_tools(tools)`);
+    fallback chaining has no meaning for the deterministic mock.
+    """
+    if config.SCOUT_MODE == "live":
+        return _chain_with_fallbacks(lambda m: m.bind_tools(tools))
+    return get_llm().bind_tools(tools)

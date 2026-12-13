@@ -5,7 +5,8 @@ from text it's shown; every count/percentage/merge decision downstream is
 pure Python (`merge_analysis`). Batching (BATCH_SIZE postings per call) keeps
 each `analyse_batch` prompt small regardless of how many postings were
 fetched (docs/DESIGN.md §2: "Batch analysis when postings > 200 (we batch always,
-~40 per batch)").
+~100 per batch)" — raised from an earlier 40 in the quota-efficiency pass, so
+a typical run's skill extraction costs one LLM call, not several).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import Send
 
 from .. import config
-from ..llm import structured
+from ..llm import QuotaExhaustedError, structured
 from ..normalise import canonical_skill, extract_keyword_skills
 from ..prompts import SKILL_BATCH_SYSTEM_PROMPT
 from ..state import AgentState, Posting, PostingSkills, SkillBatch, SkillCount
@@ -142,8 +143,13 @@ def analyse_batch(batch_state: dict) -> dict:
             invoked = llm.invoke(
                 [SystemMessage(content=SKILL_BATCH_SYSTEM_PROMPT), HumanMessage(content=_build_prompt(role, batch))]
             )
-        except Exception:
-            logger.exception("analyse_batch: structured call failed for a batch of %d posting(s)", len(batch))
+        except QuotaExhaustedError:
+            raise
+        except Exception as exc:
+            logger.warning(
+                "analyse_batch: structured call failed for a batch of %d posting(s) (%s)",
+                len(batch), exc, exc_info=config.DEBUG_LOGS,
+            )
             note = f"LLM call failed for a batch of {len(batch)} posting(s); used keyword-only extraction"
         else:
             if isinstance(invoked, SkillBatch):

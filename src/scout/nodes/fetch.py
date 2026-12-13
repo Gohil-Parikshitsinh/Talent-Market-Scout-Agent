@@ -50,8 +50,16 @@ from langchain_core.messages import (
 )
 from langgraph.graph.message import REMOVE_ALL_MESSAGES
 
-from ..config import MAX_FETCH_RETRIES, MAX_TOOL_CALLS, MIN_POSTINGS, RESULTS_PER_PAGE, SCOUT_MODE
-from ..llm import TOOL_SCRIPT, get_llm
+from ..config import (
+    DEBUG_LOGS,
+    MAX_AGENT_ROUNDS,
+    MAX_FETCH_RETRIES,
+    MAX_TOOL_CALLS,
+    MIN_POSTINGS,
+    RESULTS_PER_PAGE,
+    SCOUT_MODE,
+)
+from ..llm import TOOL_SCRIPT, QuotaExhaustedError, bind_tools_with_fallback
 from ..normalise import dedupe_postings
 from ..state import AgentState, SearchPlan
 from ..tools import get_cached_errors, get_cached_postings, search_jobs
@@ -77,6 +85,11 @@ def _build_system_prompt(plan: SearchPlan) -> str:
         f"{variants}. Call search_jobs once per variant with page=1 and max_days_old={plan.max_days_old}. "
         f"Only call page=2 for a variant if its page=1 call returned a full page "
         f"({RESULTS_PER_PAGE} results) — a partial page means nothing more is there. "
+        "IMPORTANT: issue ALL of these search_jobs calls together, as multiple parallel tool "
+        "calls in a single response — do not call them one at a time across separate turns. "
+        f"You have at most {MAX_AGENT_ROUNDS} turns total, so batch every call you can into "
+        "each turn (all page-1 variants in your first turn; any needed page-2 follow-ups in "
+        "your second). "
         "Stop calling tools once every variant (and its page 2 if it needed one) has been searched."
     )
 
@@ -130,12 +143,20 @@ def agent(state: AgentState, config) -> dict:
 
     tool_calls_used = sum(1 for m in history if isinstance(m, ToolMessage))
     budget = MAX_TOOL_CALLS - tool_calls_used
+    agent_rounds_used = sum(1 for m in history if isinstance(m, AIMessage))
 
     system_message = SystemMessage(content=_build_system_prompt(plan), id=_SYSTEM_MESSAGE_ID)
 
-    if budget <= 0:
-        logger.info("agent: MAX_TOOL_CALLS (%d) reached; stopping search loop", MAX_TOOL_CALLS)
-        return {"messages": [system_message, AIMessage(content="[fetch] tool-call budget reached.", tool_calls=[])]}
+    # MAX_AGENT_ROUNDS is the quota-efficiency cap (docs/DESIGN.md §2): the prompt above asks
+    # the model to batch every call into at most this many turns, so this stops the loop
+    # *without spending another LLM call* once that budget is used, rather than relying on
+    # the model to notice and stop calling tools on its own.
+    if budget <= 0 or agent_rounds_used >= MAX_AGENT_ROUNDS:
+        logger.info(
+            "agent: stopping search loop (tool-call budget=%d, agent rounds used=%d/%d)",
+            budget, agent_rounds_used, MAX_AGENT_ROUNDS,
+        )
+        return {"messages": [system_message, AIMessage(content="[fetch] tool-call/agent-round budget reached.", tool_calls=[])]}
 
     calls_made = _parse_tool_messages(history)
     next_calls = _next_tool_calls(plan, calls_made, budget)
@@ -161,14 +182,20 @@ def agent(state: AgentState, config) -> dict:
             ]
         )
 
-    bound = get_llm().bind_tools([search_jobs])
+    bound = bind_tools_with_fallback([search_jobs])
     # Gemini requires at least one non-system message in the request; this
     # kickoff HumanMessage is never added to `messages` state (only
     # system_message + ai_message are returned below) so it doesn't pollute
     # the persisted history or get re-sent as a duplicate next turn.
-    ai_message = bound.invoke(
-        [system_message, HumanMessage(content="Search for postings per the plan above."), *history]
-    )
+    try:
+        ai_message = bound.invoke(
+            [system_message, HumanMessage(content="Search for postings per the plan above."), *history]
+        )
+    except QuotaExhaustedError:
+        raise  # let this propagate all the way up to cli.py/app.py, never swallowed
+    except Exception as exc:
+        logger.warning("agent: tool-calling call failed (%s); stopping this search pass", exc, exc_info=DEBUG_LOGS)
+        ai_message = AIMessage(content="[fetch] tool-calling call failed; stopping search loop.", tool_calls=[])
     return {"messages": [system_message, ai_message]}
 
 

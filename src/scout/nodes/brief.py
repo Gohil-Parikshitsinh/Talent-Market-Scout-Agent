@@ -10,7 +10,10 @@ a real Gemini call does:
    was given; one retry with the validation error, then a deterministic
    template brief built straight from `MarketStats`/`SkillCount` if the LLM
    still can't produce something traceable (or fails outright). This node
-   must never raise — a broken LLM degrades the *brief*, not the run.
+   must never raise for an ordinary LLM failure — a broken LLM degrades the
+   *brief*, not the run. The one deliberate exception is `QuotaExhaustedError`
+   (every configured model is quota-exhausted): that propagates all the way
+   up to `cli.py`/`app.py`, since there's no brief worth producing in that case.
 """
 
 from __future__ import annotations
@@ -22,7 +25,8 @@ from typing import Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from ..llm import structured
+from .. import config
+from ..llm import QuotaExhaustedError, get_last_model_used, structured
 from ..prompts import BRIEF_RETRY_SUFFIX, BRIEF_SYSTEM_PROMPT, build_brief_evidence
 from ..render import format_money
 from ..schemas import (
@@ -413,14 +417,18 @@ def _template_brief(
 def _call_structured_narrative(evidence_text: str, retry_error: Optional[str] = None) -> Optional[BriefNarrative]:
     """One attempt at the structured-output call for the small `BriefNarrative`
     schema (see its docstring in schemas.py for why it's deliberately not the
-    full `MarketBrief`). Returns None on any failure (missing runnable, bad
-    invoke, wrong type) - the caller decides what to do next (retry or
-    template), this never raises.
+    full `MarketBrief`). Returns None on any ordinary failure (missing
+    runnable, bad invoke, wrong type) - the caller decides what to do next
+    (retry or template). The one exception that IS allowed to propagate is
+    `QuotaExhaustedError` (every model in `config.LLM_MODELS` is quota-
+    exhausted) - there's no template worth falling back to for that; it's
+    meant to stop the whole run, not just degrade this brief.
 
-    Logged as a single warning line, no traceback: an LLM misbehaving (bad
-    output, or even a degenerate/runaway generation that raises once it hits
-    `llm.py`'s `max_output_tokens` cap) is an expected, handled failure mode
-    here, not a bug worth a stack trace in the logs.
+    Ordinary failures are logged as a single warning line, no traceback (full
+    traceback only if `LOG_LEVEL=DEBUG`): an LLM misbehaving (bad output, or
+    even a degenerate/runaway generation that raises once it hits `llm.py`'s
+    `max_output_tokens` cap) is an expected, handled failure mode here, not a
+    bug worth a stack trace in a normal run's logs.
     """
     llm = structured(BriefNarrative)
     if llm is None:
@@ -430,8 +438,10 @@ def _call_structured_narrative(evidence_text: str, retry_error: Optional[str] = 
         system_text += BRIEF_RETRY_SUFFIX.format(error=retry_error)
     try:
         result = llm.invoke([SystemMessage(system_text), HumanMessage(evidence_text)])
+    except QuotaExhaustedError:
+        raise
     except Exception as exc:
-        logger.warning("write_brief: structured call failed (%s)", exc)
+        logger.warning("write_brief: structured call failed (%s)", exc, exc_info=config.DEBUG_LOGS)
         return None
     if not isinstance(result, BriefNarrative):
         logger.warning("write_brief: structured call returned %r, expected BriefNarrative", type(result))
@@ -480,22 +490,36 @@ def write_brief(state: AgentState) -> dict:
             if narrative is not None:
                 validation_error = _validate_insights(narrative.insights, valid_numbers)
 
+    # Whichever model actually answered (any LLM call this run, not just this
+    # node's own) - surfaced for visibility into the fallback chain, None in
+    # mock mode. Read once the narrative call (and its one retry) is done, so
+    # it reflects this node's own attempt too, not just earlier nodes'.
+    model_used = get_last_model_used()
+
     if narrative is None or validation_error is not None:
         if validation_error is not None:
             run_notes = run_notes.model_copy(
-                update={"assumptions": run_notes.assumptions + [
-                    "LLM narrative failed validation; template brief used."
-                ]}
+                update={
+                    "assumptions": run_notes.assumptions + [
+                        "LLM narrative failed validation; template brief used."
+                    ],
+                    "model_used": model_used,
+                }
             )
         elif narrative is None:
             run_notes = run_notes.model_copy(
-                update={"assumptions": run_notes.assumptions + [
-                    "write_brief: structured LLM call unavailable/failed; used a deterministic "
-                    "template brief instead."
-                ]}
+                update={
+                    "assumptions": run_notes.assumptions + [
+                        "write_brief: structured LLM call unavailable/failed; used a deterministic "
+                        "template brief instead."
+                    ],
+                    "model_used": model_used,
+                }
             )
         brief = _template_brief(request.role, request.location, stats, skills, signals, run_notes)
         return {"brief": brief}
+
+    run_notes = run_notes.model_copy(update={"model_used": model_used})
 
     recommendations = Recommendations(
         job_title=narrative.recommended_title or request.role,
