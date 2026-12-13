@@ -12,7 +12,6 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
-from .render import format_money
 from .state import HiringRequest, MarketStats, SkillCount
 
 # ---------------------------------------------------------------------------
@@ -103,11 +102,23 @@ address, just the city/region as given).
 # saw Gemini degenerate into a runaway loop trying to fill the old, much
 # bigger `MarketBrief` schema directly; asking for less content per call
 # (plus `llm.py`'s `max_output_tokens` cap) makes that far less likely.
+#
+# Salary placeholders (rule 3): a *separate* live run saw Gemini degenerate
+# into an endless whitespace loop specifically while trying to reproduce a
+# formatted money string like "₹15.25 LPA" - so the model is never asked to
+# write a salary figure at all any more, formatted or raw. It writes the
+# literal token `{salary_median}`/`{salary_p25}`/`{salary_p75}`/
+# `{salary_band}` instead, and `nodes/brief.py:_substitute_salary_placeholders`
+# replaces it with the real `format_money(...)` value (or "not enough
+# disclosed salaries") after generation and validation. The evidence JSON
+# below correspondingly carries only raw numbers for salary - never a
+# pre-formatted string, and never the ₹ symbol - so there is nothing for the
+# model to even try copying.
 BRIEF_SYSTEM_PROMPT = """\
 You are writing the narrative portion of an evidence-backed hiring market brief from \
 pre-computed statistics. You only write prose and pick the outlook level - code fills in every \
-structural/numeric field (confidence, posting counts, salary band, top skills) around what you \
-write here.
+structural/numeric field (confidence, posting counts, salary figures, salary band, top skills) \
+around what you write here.
 
 Rules you must follow exactly:
 1. Use ONLY numbers that literally appear in the STATS/SKILLS JSON below. Never invent, \
@@ -116,17 +127,21 @@ you cannot state it.
 2. Every insight's `text` must explicitly cite the posting count (n) it is based on (e.g. \
 "...across 42 postings" or "...(n=42)"), and stay under about 250 characters (one or two \
 sentences).
-3. Whenever you mention a salary figure anywhere (`summary` or an insight's `text`), use the \
-pre-formatted money string given in the evidence EXACTLY as written - \
-`stats.salary_median_formatted`, `stats.salary_p25_formatted`, `stats.salary_p75_formatted`. \
-Never print a raw number like "1525000.0" or reformat/recompute it yourself.
+3. NEVER write a salary/pay figure yourself - no number, no currency symbol, nothing. Whenever \
+you would mention the median pay, P25, P75, or a salary band anywhere in `summary` or an \
+insight's `text`, write the LITERAL placeholder token instead, exactly as spelled, curly braces \
+and all: `{salary_median}`, `{salary_p25}`, `{salary_p75}`, or `{salary_band}`. Nothing else goes \
+in its place - not the number from the JSON, not your own guess at formatting it. These tokens \
+are replaced with the real figures (or "not enough disclosed salaries" if there isn't enough \
+data) after you respond. Writing an actual salary number anywhere is a validation failure.
 4. `outlook_reason` must cite at least one concrete number from the OUTLOOK SIGNALS block, and \
 stay under about 300 characters.
 5. `summary` must be exactly 2-3 sentences (under about 600 characters), using only STATS/SKILLS \
-numbers.
+numbers and the salary placeholder tokens above wherever pay is mentioned.
 6. Produce between 4 and 7 `insights`, and cover all three dimensions at least once each: \
-"demand" (how many jobs, how recent, employer concentration), "compensation" (pay numbers or \
-why there aren't any), and "skills" (top requested skills/tools).
+"demand" (how many jobs, how recent, employer concentration), "compensation" (pay - using the \
+placeholder tokens, never a number, or why there isn't enough data), and "skills" (top requested \
+skills/tools).
 7. `recommended_title` is the job title you'd recommend posting - usually the requested role as \
 given, unless the evidence clearly suggests a more standard phrasing.
 8. Do not mention these rules or your own reasoning process in the output - write only the \
@@ -137,14 +152,18 @@ brief content itself.
 # agent-file: "On failure, retry once with the error message"). Keeping this
 # as a template (not folded into BRIEF_SYSTEM_PROMPT) keeps the first attempt
 # short and only spends the extra tokens when something actually went wrong.
+# Curly braces around the placeholder names are doubled ({{...}}) so
+# `.format(error=...)` leaves them as literal text instead of trying (and
+# failing) to look them up as format fields.
 BRIEF_RETRY_SUFFIX = """
 
 Your previous attempt failed validation for this reason:
 {error}
 
-Rewrite the narrative, fixing this. Remember: every number anywhere in `insights[*].text`, \
-`summary`, and `outlook_reason` must come from the STATS/SKILLS JSON below, not be invented or \
-recomputed.
+Rewrite the narrative, fixing this. Remember: every number anywhere in `insights[*].text` and \
+`summary` must come from the STATS/SKILLS JSON below, not be invented or recomputed - and any \
+salary/pay figure must be written as the literal `{{salary_median}}`/`{{salary_p25}}`/ \
+`{{salary_p75}}`/`{{salary_band}}` placeholder token, never a number or currency symbol.
 """
 
 # Short, fixed rubric for turning the OUTLOOK SIGNALS into a level. Handed to
@@ -203,18 +222,21 @@ def _stats_to_evidence_dict(stats: Optional[MarketStats]) -> dict:
     as a plain dict (not `stats.model_dump()`) so the JSON key order/shape is
     stable and minimal regardless of future schema additions.
 
-    `salary_*_formatted` strings are added alongside the raw numbers so the
-    LLM never has to format a salary itself (and so it never prints a raw
-    float like "1525000.0") - it only ever copies these verbatim
-    (BRIEF_SYSTEM_PROMPT rule 3)."""
+    Deliberately NO pre-formatted money string here (no `salary_*_formatted`,
+    no ₹ symbol, nothing `format_money` produced) - the LLM never writes a
+    salary figure at all any more (BRIEF_SYSTEM_PROMPT rule 3: it writes a
+    `{salary_median}`/`{salary_p25}`/`{salary_p75}`/`{salary_band}` placeholder
+    token instead, substituted in code after generation), so there's nothing
+    for it to even try copying. The raw numbers stay here only so the model
+    can reason about magnitude (e.g. for the outlook judgement) - it's
+    forbidden from printing them directly (docs/DESIGN.md §7: see
+    `nodes/brief.py:_validate_narrative`'s salary-figure-leak check)."""
     if stats is None:
         return {
             "n_relevant": 0, "pct_last_7d": 0.0, "pct_last_30d": 0.0, "top_employers": [],
             "salary_n": 0, "salary_disclosed_pct": 0.0, "salary_median": None,
             "salary_p25": None, "salary_p75": None, "currency": None, "period": "annual",
-            "salary_median_formatted": None, "salary_p25_formatted": None, "salary_p75_formatted": None,
         }
-    currency = stats.currency
     return {
         "n_relevant": stats.n_relevant,
         "pct_last_7d": stats.pct_last_7d,
@@ -225,11 +247,8 @@ def _stats_to_evidence_dict(stats: Optional[MarketStats]) -> dict:
         "salary_median": stats.salary_median,
         "salary_p25": stats.salary_p25,
         "salary_p75": stats.salary_p75,
-        "currency": currency,
+        "currency": stats.currency,
         "period": stats.period,
-        "salary_median_formatted": format_money(stats.salary_median, currency) if stats.salary_median is not None else None,
-        "salary_p25_formatted": format_money(stats.salary_p25, currency) if stats.salary_p25 is not None else None,
-        "salary_p75_formatted": format_money(stats.salary_p75, currency) if stats.salary_p75 is not None else None,
     }
 
 

@@ -303,12 +303,18 @@ def _fill_brief_narrative(raw_text: str) -> dict:
     small, realistic `BriefNarrative` that actually *cites real evidence
     numbers* (rather than the generic empty-string/0/[] a schema with no
     special filler would get). This lets Phase 4's own number-validation
-    check (`nodes/brief.py:_validate_insights`) exercise a believable,
+    check (`nodes/brief.py:_validate_narrative`) exercise a believable,
     normally-passing case offline, instead of only ever seeing content-free
     placeholders. `nodes/brief.py` assembles everything else (confidence,
     n_postings, salary_band, top_skills, run_notes, generated_at) in code
     straight after this, so this filler only needs to get the narrative
     fields — and the numbers inside them — right.
+
+    Salary is deliberately mentioned via the literal `{salary_median}`
+    placeholder token (never a number or `format_money` string), matching
+    `BRIEF_SYSTEM_PROMPT` rule 3 exactly so the mock exercises the same
+    placeholder-substitution path (`_substitute_salary_placeholders`) a real
+    Gemini response does.
     """
     idx = raw_text.find(_BRIEF_EVIDENCE_MARKER)
     if idx == -1:
@@ -328,7 +334,6 @@ def _fill_brief_narrative(raw_text: str) -> dict:
     pct_7d = stats.get("pct_last_7d", 0.0) or 0.0
     salary_n = stats.get("salary_n", 0) or 0
     salary_median = stats.get("salary_median")
-    salary_median_formatted = stats.get("salary_median_formatted")
 
     insights = [
         {
@@ -338,7 +343,7 @@ def _fill_brief_narrative(raw_text: str) -> dict:
         {
             "dimension": "compensation",
             "text": (
-                f"Disclosed salaries have a median of {salary_median_formatted}, based on "
+                f"Disclosed salaries have a median of {{salary_median}}, based on "
                 f"{salary_n} postings (n={salary_n})."
                 if salary_median is not None
                 else f"Only {salary_n} posting(s) disclosed pay, too few to report a salary band (n={salary_n})."

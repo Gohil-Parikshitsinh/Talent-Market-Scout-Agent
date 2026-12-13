@@ -51,15 +51,25 @@ logger = logging.getLogger(__name__)
 _STRUCTURAL_LABEL_NUMBERS = {7.0, 25.0, 30.0, 50.0, 75.0, 100.0}
 
 _NUMBER_RE = re.compile(r"-?\d[\d,]*\.?\d*")
-
-# format_money's INR form ("₹15.25 LPA") prints lakhs, not the underlying annual
-# rupee figure MarketStats actually holds - so a number found inside "<n> LPA"
-# must be scaled back up (x100,000) before comparing against `valid`, and
-# checked with a wider tolerance: LPA is rounded to 2 decimal places, which is
-# only precise to the nearest ~1,000 rupees.
-_LPA_RE = re.compile(r"(-?\d+\.?\d*)\s*LPA")
-_LPA_TOLERANCE = 1000.0
 _DEFAULT_TOLERANCE = 1.0
+
+# The LLM never writes a salary figure itself any more (a live run once saw
+# Gemini degenerate into an endless whitespace loop trying to reproduce a
+# formatted money string like "₹15.25 LPA") - it writes one of these literal
+# placeholder tokens instead, and `_substitute_salary_placeholders` replaces
+# it with the real `format_money(...)` value (or "not enough disclosed
+# salaries") after validation passes. `_PLACEHOLDER_RE` is used two ways:
+# stripped out before the general number check below (so the token itself
+# never looks like an invented number), and as the one allowed way to
+# mention pay at all (see `_validate_narrative`'s raw-salary-figure check).
+_PLACEHOLDER_NAMES = ("salary_median", "salary_p25", "salary_p75", "salary_band")
+_PLACEHOLDER_RE = re.compile(r"\{(" + "|".join(_PLACEHOLDER_NAMES) + r")\}")
+
+# How close a number in the LLM's text has to be to a *raw* salary_median/
+# p25/p75 value to count as "wrote the salary figure directly instead of
+# using the placeholder" - tight, since these are compared against the exact
+# unrounded float MarketStats holds (no formatting-rounding to allow for).
+_SALARY_FIGURE_TOLERANCE = 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -189,33 +199,52 @@ def _closest_distance(n: float, valid: set[float]) -> float:
     return min(abs(n - v) for v in valid)
 
 
-def _validate_insights(insights: list[NarrativeInsight], valid: set[float]) -> Optional[str]:
-    """Returns None if every number in every insight's text traces back to
+def _raw_salary_values(stats: Optional[MarketStats]) -> set[float]:
+    """The exact raw salary numbers the LLM must NEVER print directly - these
+    only ever reach the brief via a `{salary_median}`/`{salary_p25}`/
+    `{salary_p75}`/`{salary_band}` placeholder, substituted in code after
+    validation passes (`_substitute_salary_placeholders`)."""
+    if stats is None:
+        return set()
+    return {v for v in (stats.salary_median, stats.salary_p25, stats.salary_p75) if v is not None}
+
+
+def _find_raw_salary_leak(text: str, raw_salary_values: set[float]) -> Optional[str]:
+    """Returns the matched substring if `text` (placeholder tokens already
+    stripped) contains a number matching one of `raw_salary_values` - i.e.
+    the LLM wrote a salary figure directly instead of using the placeholder
+    token it was told to use - else None."""
+    for m in _NUMBER_RE.finditer(text):
+        cleaned = m.group().replace(",", "")
+        try:
+            n = float(cleaned)
+        except ValueError:
+            continue
+        if any(abs(n - v) <= _SALARY_FIGURE_TOLERANCE for v in raw_salary_values):
+            return m.group()
+    return None
+
+
+def _validate_insights(insights: list[NarrativeInsight], valid: set[float], raw_salary_values: set[float]) -> Optional[str]:
+    """Returns None if every number in every insight's text either is a
+    salary placeholder token (stripped before checking) or traces back to
     `valid` (within a small tolerance, for rounding - docs/DESIGN.md agent-file's
     own allowance), else a human-readable error describing the first offender
-    (fed back into the one allowed retry).
-
-    format_money's pre-formatted money strings must pass too: an "<n> LPA"
-    figure is scaled back to its underlying annual rupee value before
-    checking (with a wider tolerance, since LPA display rounds to 2 decimal
-    places); a plain "$85,000"-style figure already matches the existing
-    comma-stripping number regex, so it needs no special handling.
+    (fed back into the one allowed retry). Separately rejects any number that
+    matches a *raw* salary figure directly, even one that's technically in
+    `valid` - those may ONLY be written via the placeholder token, never the
+    number itself (that's the whole point of the placeholder contract).
     """
     for insight in insights:
-        text = insight.text
-        lpa_spans: list[tuple[int, int]] = []
-        for m in _LPA_RE.finditer(text):
-            lpa_spans.append(m.span())
-            n = float(m.group(1)) * 100_000
-            if _closest_distance(n, valid) > _LPA_TOLERANCE:
-                return (
-                    f"Insight ({insight.dimension}) text {insight.text!r} contains the money figure "
-                    f"{m.group(0)!r}, which does not match (within +/-{_LPA_TOLERANCE:g}) any number "
-                    "in the STATS/SKILLS/OUTLOOK SIGNALS JSON you were given."
-                )
+        text = _PLACEHOLDER_RE.sub("", insight.text)
+        leaked = _find_raw_salary_leak(text, raw_salary_values)
+        if leaked is not None:
+            return (
+                f"Insight ({insight.dimension}) text {insight.text!r} writes a raw salary figure "
+                f"({leaked!r}) directly - use a {{salary_median}}/{{salary_p25}}/{{salary_p75}}/"
+                "{salary_band} placeholder instead, never the number itself."
+            )
         for m in _NUMBER_RE.finditer(text):
-            if any(start <= m.start() < end for start, end in lpa_spans):
-                continue  # already checked above as part of an "<n> LPA" figure
             cleaned = m.group().replace(",", "")
             try:
                 n = float(cleaned)
@@ -228,6 +257,48 @@ def _validate_insights(insights: list[NarrativeInsight], valid: set[float]) -> O
                     "number in the STATS/SKILLS/OUTLOOK SIGNALS JSON you were given."
                 )
     return None
+
+
+def _validate_narrative(narrative: BriefNarrative, valid: set[float], raw_salary_values: set[float]) -> Optional[str]:
+    """Validates `summary` (just the raw-salary-figure-leak check - its
+    numbers aren't otherwise individually cited/traceable the way an
+    insight's are) and every insight (the full check above)."""
+    summary_text = _PLACEHOLDER_RE.sub("", narrative.summary)
+    leaked = _find_raw_salary_leak(summary_text, raw_salary_values)
+    if leaked is not None:
+        return (
+            f"summary {narrative.summary!r} writes a raw salary figure ({leaked!r}) directly - use "
+            "a {salary_median}/{salary_p25}/{salary_p75}/{salary_band} placeholder instead, never "
+            "the number itself."
+        )
+    return _validate_insights(narrative.insights, valid, raw_salary_values)
+
+
+# ---------------------------------------------------------------------------
+# Salary placeholder substitution (post-validation, pre-assembly)
+# ---------------------------------------------------------------------------
+
+
+def _salary_placeholder_values(stats: Optional[MarketStats]) -> dict[str, str]:
+    """The real text each `{salary_median}`/`{salary_p25}`/`{salary_p75}`/
+    `{salary_band}` placeholder token is replaced with, once validation has
+    confirmed the LLM used the token rather than writing a number itself.
+    "not enough disclosed salaries" whenever there isn't enough data to
+    report salary stats at all (`stats.salary_median is None`) - matching
+    every placeholder, not just `{salary_band}`, so the LLM's choice of
+    which token to use doesn't matter."""
+    if stats is None or stats.salary_median is None:
+        return {name: "not enough disclosed salaries" for name in _PLACEHOLDER_NAMES}
+    return {
+        "salary_median": format_money(stats.salary_median, stats.currency),
+        "salary_p25": format_money(stats.salary_p25, stats.currency),
+        "salary_p75": format_money(stats.salary_p75, stats.currency),
+        "salary_band": _salary_band(stats),
+    }
+
+
+def _substitute_salary_placeholders(text: str, values: dict[str, str]) -> str:
+    return _PLACEHOLDER_RE.sub(lambda m: values[m.group(1)], text)
 
 
 # ---------------------------------------------------------------------------
@@ -467,6 +538,7 @@ def write_brief(state: AgentState) -> dict:
     skills = state.get("skills", [])
     signals = _outlook_signals(stats)
     valid_numbers = _valid_numbers(stats, skills, signals)
+    raw_salary_values = _raw_salary_values(stats)
 
     run_notes = RunNotes(
         questions_asked=state.get("qa_log", []),
@@ -481,14 +553,14 @@ def write_brief(state: AgentState) -> dict:
     narrative: Optional[BriefNarrative] = _call_structured_narrative(evidence_text)
     validation_error: Optional[str] = None
     if narrative is not None:
-        validation_error = _validate_insights(narrative.insights, valid_numbers)
+        validation_error = _validate_narrative(narrative, valid_numbers, raw_salary_values)
 
     if narrative is None or validation_error is not None:
         if narrative is not None and validation_error is not None:
             logger.warning("write_brief: LLM narrative failed validation (%s); retrying once", validation_error)
             narrative = _call_structured_narrative(evidence_text, retry_error=validation_error)
             if narrative is not None:
-                validation_error = _validate_insights(narrative.insights, valid_numbers)
+                validation_error = _validate_narrative(narrative, valid_numbers, raw_salary_values)
 
     # Whichever model actually answered (any LLM call this run, not just this
     # node's own) - surfaced for visibility into the fallback chain, None in
@@ -521,6 +593,17 @@ def write_brief(state: AgentState) -> dict:
 
     run_notes = run_notes.model_copy(update={"model_used": model_used})
 
+    # Validation confirmed the LLM used the placeholder tokens (not a raw
+    # number) wherever it mentioned pay - substitute the real figures in now,
+    # after validation, so nothing downstream ever sees a literal
+    # "{salary_median}" in the rendered brief.
+    placeholder_values = _salary_placeholder_values(stats)
+    summary = _substitute_salary_placeholders(narrative.summary, placeholder_values)
+    narrative_insights = [
+        ni.model_copy(update={"text": _substitute_salary_placeholders(ni.text, placeholder_values)})
+        for ni in narrative.insights
+    ]
+
     recommendations = Recommendations(
         job_title=narrative.recommended_title or request.role,
         salary_band=_salary_band(stats),
@@ -529,8 +612,8 @@ def write_brief(state: AgentState) -> dict:
     brief = MarketBrief(
         role=request.role,
         location=request.location,
-        summary=narrative.summary,
-        insights=_assemble_insights(narrative.insights, stats, skills),
+        summary=summary,
+        insights=_assemble_insights(narrative_insights, stats, skills),
         recommendations=recommendations,
         outlook=Outlook(level=narrative.outlook_level, reason=narrative.outlook_reason),
         run_notes=run_notes,

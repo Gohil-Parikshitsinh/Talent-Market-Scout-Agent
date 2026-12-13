@@ -33,15 +33,26 @@ def format_money(value: float, currency: Optional[str]) -> str:
     way to quote salary, since a bare rupee figure like "1525000" is hard to
     parse at a glance), every other currency as a symbol plus a
     thousands-separated whole number ("$85,000") — no decimals, since a
-    hiring brief doesn't need cent-level precision. Always used instead of
-    printing a raw float, so nothing downstream (brief prose, the Markdown
-    table, the salary band) ever shows something like "1525000.0".
+    hiring brief doesn't need cent-level precision.
+
+    This function's OUTPUT must never be shown to the LLM (it's only ever
+    used to (a) substitute the LLM's own `{salary_median}`/`{salary_p25}`/
+    `{salary_p75}`/`{salary_band}` placeholder tokens after generation, and
+    (b) build `recommendations.salary_band`/the template-brief fallback,
+    neither of which ever feeds back into a prompt) — a live run once saw
+    Gemini degenerate into an endless whitespace loop while trying to
+    reproduce a formatted money string itself. Defensively normalised to
+    plain ASCII spaces regardless (never a thin space \\u2009 or
+    non-breaking space \\u00a0), so this is safe even if that assumption
+    ever changes.
     """
     currency = (currency or "USD").upper()
     if currency == "INR":
-        return f"₹{value / 100_000:.2f} LPA"
-    symbol = _CURRENCY_SYMBOLS.get(currency, f"{currency} ")
-    return f"{symbol}{value:,.0f}"
+        text = f"₹{value / 100_000:.2f} LPA"
+    else:
+        symbol = _CURRENCY_SYMBOLS.get(currency, f"{currency} ")
+        text = f"{symbol}{value:,.0f}"
+    return text.replace(" ", " ").replace(" ", " ")
 
 
 def _escape_cell(text: str) -> str:

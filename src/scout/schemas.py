@@ -92,7 +92,9 @@ class NarrativeInsight(BaseModel):
             "One or two sentences (under ~250 characters) of plain-English narration. Must use "
             "ONLY numbers that appear in the STATS/SKILLS evidence JSON you were given (never "
             "invent or compute a new number), and must explicitly cite the posting count (n) this "
-            "insight is based on."
+            "insight is based on. NEVER write a salary/pay figure directly - use the literal "
+            "{salary_median}/{salary_p25}/{salary_p75}/{salary_band} placeholder token instead; it "
+            "is substituted with the real formatted figure after you respond."
         ),
     )
 
@@ -110,7 +112,13 @@ class BriefNarrative(BaseModel):
     """
 
     summary: str = Field(
-        ..., max_length=620, description="2-3 sentence executive summary (under ~600 characters), using only STATS/SKILLS numbers."
+        ...,
+        max_length=620,
+        description=(
+            "2-3 sentence executive summary (under ~600 characters), using only STATS/SKILLS "
+            "numbers. NEVER write a salary/pay figure directly - use the literal "
+            "{salary_median}/{salary_p25}/{salary_p75}/{salary_band} placeholder token instead."
+        ),
     )
     insights: list[NarrativeInsight] = Field(
         ...,
