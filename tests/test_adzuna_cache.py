@@ -178,12 +178,43 @@ def test_write_brief_logs_adzuna_stats_when_calls_were_made(monkeypatch):
 
     out = write_brief(_brief_state(), config={"configurable": {"thread_id": run_id}})
     assert "Adzuna: 2 calls, 1 from cache" in out["brief"].run_notes.assumptions
+    # Also in the graph's own top-level `assumptions` state, not just the
+    # brief's own copy - cli.py/app.py's Details view reads `state["assumptions"]`
+    # directly, so without this the note would only ever reach brief.md.
+    assert "Adzuna: 2 calls, 1 from cache" in out["assumptions"]
     tools.clear_run_cache(run_id)
 
 
 def test_write_brief_omits_adzuna_note_when_no_calls_were_made():
     out = write_brief(_brief_state(), config={"configurable": {"thread_id": "brief-adzuna-test-none"}})
     assert not any(a.startswith("Adzuna:") for a in out["brief"].run_notes.assumptions)
+    assert not any(a.startswith("Adzuna:") for a in out["assumptions"])
+
+
+def test_adzuna_note_reaches_the_graphs_own_assumptions_state():
+    """End-to-end through the compiled graph (not a direct write_brief call):
+    LangGraph must inject the *same* RunnableConfig/thread_id into write_brief
+    as the one the invocation was started with, and the note must land in
+    the graph's own top-level `assumptions` state, not just brief.run_notes -
+    cli.py/app.py's Details view reads `state["assumptions"]` directly."""
+    import uuid
+
+    from src.scout.graph import build_graph
+
+    graph = build_graph()
+    thread_id = str(uuid.uuid4())
+    cfg = {"configurable": {"thread_id": thread_id}}
+
+    # Simulate "2 live Adzuna calls already happened" for this run_id - mock
+    # mode itself never calls _record_adzuna_call, so this stands in for what
+    # a real SCOUT_MODE=live run's search_jobs calls would have recorded.
+    tools._record_adzuna_call(thread_id, from_cache=False)
+    tools._record_adzuna_call(thread_id, from_cache=True)
+
+    result = graph.invoke({"raw_input": "Data Analyst, Bangalore"}, cfg)
+    assert "Adzuna: 2 calls, 1 from cache" in result["assumptions"]
+    assert "Adzuna: 2 calls, 1 from cache" in result["brief"].run_notes.assumptions
+    tools.clear_run_cache(thread_id)
 
 
 def test_write_brief_works_without_a_config_argument():

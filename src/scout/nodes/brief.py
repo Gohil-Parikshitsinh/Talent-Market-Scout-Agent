@@ -49,9 +49,16 @@ logger = logging.getLogger(__name__)
 # harmless references to them as "invented" just because they don't appear
 # verbatim in MarketStats. Kept tiny and explicit so it can't quietly swallow
 # a real invented number by being too generous.
-_STRUCTURAL_LABEL_NUMBERS = {7.0, 25.0, 30.0, 50.0, 75.0, 100.0}
+_STRUCTURAL_LABEL_NUMBERS = {5.0, 7.0, 25.0, 30.0, 50.0, 75.0, 100.0}
 
-_NUMBER_RE = re.compile(r"-?\d[\d,]*\.?\d*")
+# A leading "-" only counts as a minus sign when it ISN'T directly glued onto
+# a preceding letter - "top-5"/"P25-P75"/"COVID-19" are hyphenated labels, not
+# negative numbers, and the naive `-?\d...` this used to be parsed "top-5" as
+# the number -5.0 (never valid against any real evidence, a false-positive
+# validation failure). A hyphen after a digit, space, or string start is still
+# a real minus sign (e.g. "-19 postings" or "P25-P75" do not need this - the
+# digit immediately after the hyphen there is a separate match anyway).
+_NUMBER_RE = re.compile(r"(?<![A-Za-z])-\d[\d,]*\.?\d*|\d[\d,]*\.?\d*")
 _DEFAULT_TOLERANCE = 1.0
 
 # The LLM never writes a salary figure itself any more (a live run once saw
@@ -633,7 +640,13 @@ def write_brief(state: AgentState, config=None) -> dict:
                 }
             )
         brief = _template_brief(request.role, request.location, stats, skills, signals, run_notes)
-        return {"brief": brief}
+        # Also update the graph's own `assumptions` state (not just
+        # `brief.run_notes.assumptions`) - cli.py/app.py's Details view reads
+        # `state["assumptions"]` directly, not the brief's copy, so without
+        # this the "Adzuna: N calls..." note (and the fallback notes just
+        # added above) would only ever show up in the rendered brief.md, not
+        # in the CLI/UI's own assumptions list.
+        return {"brief": brief, "assumptions": run_notes.assumptions}
 
     # Whichever model actually answered this node's own narrative call,
     # None in mock mode - this IS the model that wrote the brief, unlike the
@@ -679,4 +692,6 @@ def write_brief(state: AgentState, config=None) -> dict:
         run_notes=run_notes,
         generated_at=datetime.now(timezone.utc).isoformat(),
     )
-    return {"brief": brief}
+    # See the template-fallback branch above for why `assumptions` is
+    # returned here too, not just folded into `brief.run_notes`.
+    return {"brief": brief, "assumptions": run_notes.assumptions}
