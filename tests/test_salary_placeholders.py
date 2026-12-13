@@ -12,6 +12,7 @@ salaries") in afterward, once validation confirms the token was used.
 import pytest
 
 from src.scout.nodes.brief import (
+    _dedupe_salary_band_phrase,
     _find_raw_salary_leak,
     _raw_salary_values,
     _salary_placeholder_values,
@@ -182,6 +183,83 @@ def test_find_raw_salary_leak_ignores_unrelated_numbers():
     assert _find_raw_salary_leak("50 postings found (n=50).", raw_salary_values) is None
     leaked = _find_raw_salary_leak("Median pay is 1525000 across the market.", raw_salary_values)
     assert leaked == "1525000"
+
+
+# ---------------------------------------------------------------------------
+# _dedupe_salary_band_phrase: "use EITHER the range OR the band, never both
+# in one sentence" (BRIEF_SYSTEM_PROMPT rule 3) is prompt-level guidance the
+# LLM can still ignore - this is the deterministic backstop.
+# ---------------------------------------------------------------------------
+
+
+def test_dedupe_removes_band_phrase_when_range_already_stated():
+    text = (
+        "Disclosed salaries range from {salary_p25} to {salary_p75}, with a salary band of "
+        "{salary_band}, based on 17 postings (n=17)."
+    )
+    result = _dedupe_salary_band_phrase(text)
+    assert "{salary_band}" not in result
+    assert "{salary_p25}" in result and "{salary_p75}" in result
+    # No leftover double spaces/dangling comma from the removed clause.
+    assert "  " not in result
+    assert ", based on" in result
+
+
+def test_dedupe_leaves_band_only_sentence_untouched():
+    text = "The salary band is {salary_band} based on limited data (n=3)."
+    assert _dedupe_salary_band_phrase(text) == text
+
+
+def test_dedupe_leaves_range_only_sentence_untouched():
+    text = "Pay ranges from {salary_p25} to {salary_p75} across 10 postings (n=10)."
+    assert _dedupe_salary_band_phrase(text) == text
+
+
+def test_dedupe_only_affects_the_sentence_with_the_duplicate():
+    """A band mention in a DIFFERENT sentence from the range must survive -
+    only the sentence that actually repeats itself gets cleaned up."""
+    text = (
+        "Disclosed salaries range from {salary_p25} to {salary_p75} (n=17). "
+        "Recommended salary band: {salary_band}."
+    )
+    result = _dedupe_salary_band_phrase(text)
+    assert "{salary_band}" in result
+    assert "{salary_p25}" in result and "{salary_p75}" in result
+
+
+def test_write_brief_removes_duplicate_band_phrase_from_final_brief(monkeypatch):
+    stats = _stats()
+    narrative = BriefNarrative(
+        summary=(
+            "50 relevant postings were found (n=50). Disclosed pay ranges from {salary_p25} "
+            "to {salary_p75}, with a salary band of {salary_band} (n=10)."
+        ),
+        insights=[
+            NarrativeInsight(dimension="demand", text="50 relevant postings were found (n=50)."),
+            NarrativeInsight(
+                dimension="compensation",
+                text="Pay ranges from {salary_p25} to {salary_p75}, with a salary band of {salary_band} (n=10).",
+            ),
+            NarrativeInsight(dimension="skills", text="SQL is common (n=10)."),
+            NarrativeInsight(dimension="demand", text="50 postings underpin this (n=50)."),
+        ],
+        outlook_level="Competitive",
+        outlook_reason="50 relevant postings.",
+        recommended_title="Data Analyst",
+    )
+    monkeypatch.setattr(
+        "src.scout.nodes.brief.structured", lambda model_cls: _FixedNarrativeRunnable(narrative)
+    )
+    out = write_brief(_brief_state(stats))
+    brief = out["brief"]
+    assert isinstance(brief, MarketBrief)
+    p25_text = format_money(stats.salary_p25, stats.currency)
+    p75_text = format_money(stats.salary_p75, stats.currency)
+    comp_insight = next(i for i in brief.insights if i.dimension == "compensation")
+    assert p25_text in comp_insight.text and p75_text in comp_insight.text
+    # The band phrase was deduped away - its formatted value must not also
+    # appear a second time right next to the range it just repeats.
+    assert "salary band of" not in comp_insight.text
 
 
 # ---------------------------------------------------------------------------

@@ -229,6 +229,21 @@ graph gives up and proceeds with a logged default instead of looping forever.
   LLM's insight text against the evidence it was given (`nodes/brief.py::_validate_insights`),
   retries once on failure, and falls back to a deterministic, LLM-free template brief if it
   still can't produce something traceable.
+- **The hiring outlook is demand-based, not supply-based, by necessity.** Adzuna only ever
+  reports how many job postings/employers exist for a role (demand) — it has no signal at all
+  for how many candidates could actually fill it (supply). So the rubric
+  (`prompts.OUTLOOK_RUBRIC`, mirrored in `nodes/brief.py::_template_outlook`) reads a HIGH
+  posting volume as *more employers competing for the same small candidate pool*, not as "lots
+  of candidates available" — i.e. more demand pressure means **harder** to fill, not easier.
+  Concretely: very high demand (`n_relevant` ≥ 150 *and* ≥ 40% posted in the last 7 days), or a
+  wide disclosed-pay spread with enough data to trust it (`salary_n` ≥ 5, P75/P25 ≥ 2.5 —
+  employers paying a premium to outbid each other) → **Hard to fill**; solid demand (`n_relevant`
+  ≥ 40, or ≥ 25% recent) spread across many employers (top-5 concentration < 50%, i.e. no single
+  employer dominates) → **Competitive**; modest demand (`n_relevant` < 40 *and* < 25% recent) →
+  **Favourable**; solid demand concentrated in a handful of employers (≥ 50% share) is still
+  **Hard to fill** — a narrow, in-demand niche. `salary_disclosed_pct` (how many postings merely
+  *mention* pay) never decides the level either way — only how confident the compensation
+  insight itself is.
 - **Confidence thresholds** (`config.py`): n ≥ 30 → High, 10-29 → Medium, < 10 → Low. Computed
   once in `schemas.confidence_for` and used to overwrite the LLM's own guess after
   generation — never left to the model's judgement.

@@ -39,29 +39,66 @@ def _base_state(postings, country="in", currency="INR") -> dict:
 
 
 # ---------------------------------------------------------------------------
-# Outlook rubric: demand + pay spread only, never salary_disclosed_pct.
+# Outlook rubric: demand is read as PRESSURE (more postings/employers = more
+# employers competing for the same candidates = harder to fill), never as
+# abundance - Adzuna has no talent-supply signal at all, only demand. Plus
+# pay spread (once salary_n >= 5), never salary_disclosed_pct.
 # ---------------------------------------------------------------------------
 
 
 def _signals(**overrides) -> dict:
+    # Modest demand + low concentration by default: the "no demand/spread
+    # signal fires" baseline case (Favourable) unless a test overrides it.
     base = dict(
-        n_relevant=50, pct_last_7d=20.0, employer_concentration_pct=30.0,
+        n_relevant=20, pct_last_7d=10.0, employer_concentration_pct=30.0,
         salary_n=0, salary_spread_ratio=None, salary_disclosed_pct=2.0,
     )
     base.update(overrides)
     return base
 
 
-def test_low_salary_disclosure_alone_never_triggers_hard_to_fill():
-    """Strong demand signals + almost no salary disclosure (2%) must still be
-    Favourable - disclosure share must never decide the outlook."""
-    outlook = _template_outlook(_signals(salary_disclosed_pct=2.0))
+def test_very_high_demand_is_hard_to_fill():
+    """n>=150 AND pct_last_7d>=40% - a surge of employers all chasing the
+    same profile at once - must be Hard to fill, not Favourable."""
+    outlook = _template_outlook(_signals(n_relevant=200, pct_last_7d=50.0))
+    assert outlook.level == "Hard to fill"
+    assert "200" in outlook.reason
+
+
+def test_solid_demand_with_low_concentration_is_competitive():
+    """Solid demand (n>=40) spread across many employers (concentration
+    <50%) - "many employers chasing the same profile" - is Competitive."""
+    outlook = _template_outlook(_signals(n_relevant=45, pct_last_7d=10.0, employer_concentration_pct=30.0))
+    assert outlook.level == "Competitive"
+    assert "45" in outlook.reason
+
+
+def test_solid_demand_via_recent_pct_alone_is_competitive():
+    """The OR in "n>=40, OR pct_last_7d>=25%" - recent-posting share alone
+    can also qualify as solid demand."""
+    outlook = _template_outlook(_signals(n_relevant=20, pct_last_7d=30.0, employer_concentration_pct=20.0))
+    assert outlook.level == "Competitive"
+
+
+def test_modest_demand_is_favourable():
+    """Low posting volume AND low recent-posting share means less employer
+    competition for this profile - good for the hiring manager, not bad."""
+    outlook = _template_outlook(_signals(n_relevant=20, pct_last_7d=5.0))
     assert outlook.level == "Favourable"
+    assert "20" in outlook.reason
+
+
+def test_solid_demand_with_high_concentration_is_hard_to_fill():
+    """Solid demand but a handful of employers dominating (concentration
+    >=50%) is a concentrated, in-demand niche - Hard to fill, not Competitive."""
+    outlook = _template_outlook(_signals(n_relevant=45, pct_last_7d=10.0, employer_concentration_pct=80.0))
+    assert outlook.level == "Hard to fill"
+    assert "80" in outlook.reason
 
 
 def test_wide_salary_spread_with_enough_disclosures_triggers_hard_to_fill():
     """Otherwise-Favourable demand signals, but salary_n >= 5 and a wildly
-    inconsistent pay spread, must flip the outlook to Hard to fill."""
+    inconsistent (premium) pay spread, must flip the outlook to Hard to fill."""
     outlook = _template_outlook(_signals(salary_n=10, salary_spread_ratio=3.0))
     assert outlook.level == "Hard to fill"
     assert "3.0" in outlook.reason or "spread" in outlook.reason.lower()
@@ -69,24 +106,17 @@ def test_wide_salary_spread_with_enough_disclosures_triggers_hard_to_fill():
 
 def test_wide_spread_ignored_below_salary_n_five():
     """The same wide ratio must NOT affect the outlook when too few postings
-    disclosed pay to trust it (salary_n < 5)."""
+    disclosed pay to trust it (salary_n < 5) - falls back to modest-demand
+    Favourable under the default signals here."""
     outlook = _template_outlook(_signals(salary_n=3, salary_spread_ratio=5.0))
     assert outlook.level == "Favourable"
 
 
-def test_low_volume_is_hard_to_fill_regardless_of_spread():
-    outlook = _template_outlook(_signals(n_relevant=5, salary_n=10, salary_spread_ratio=1.0))
-    assert outlook.level == "Hard to fill"
-
-
-def test_high_employer_concentration_is_hard_to_fill():
-    outlook = _template_outlook(_signals(employer_concentration_pct=80.0))
-    assert outlook.level == "Hard to fill"
-
-
-def test_middling_signals_are_competitive():
-    outlook = _template_outlook(_signals(n_relevant=20, pct_last_7d=5.0))
-    assert outlook.level == "Competitive"
+def test_low_salary_disclosure_alone_never_triggers_hard_to_fill():
+    """Modest demand + almost no salary disclosure (2%) must still be
+    Favourable - disclosure share must never decide the outlook."""
+    outlook = _template_outlook(_signals(salary_disclosed_pct=2.0))
+    assert outlook.level == "Favourable"
 
 
 # ---------------------------------------------------------------------------

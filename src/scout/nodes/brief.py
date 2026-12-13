@@ -309,6 +309,47 @@ def _substitute_salary_placeholders(text: str, values: dict[str, str]) -> str:
     return _PLACEHOLDER_RE.sub(lambda m: values[m.group(1)], text)
 
 
+# A sentence is split off at each ".", "!" or "?" followed by whitespace (or
+# the end of the string) - good enough for the LLM's own short, plain-prose
+# sentences; doesn't need to handle abbreviations or decimals since neither
+# appears in this brief's prose (numbers are placeholder tokens, not digits).
+_SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+")
+
+# Matches a `{salary_band}` token together with a short connecting phrase
+# immediately before it (", with a salary band of", " and the band is", ...),
+# so removing a duplicate mention doesn't leave a dangling "and"/comma behind.
+# Falls back to just the bare token (see `_dedupe_salary_band_phrase`) for
+# phrasing this doesn't happen to match.
+_BAND_PHRASE_RE = re.compile(
+    r"[,;]?\s*(?:and\s+)?(?:with\s+)?(?:the\s+)?(?:a\s+)?salary\s+band\s+(?:is|of)?\s*\{salary_band\}",
+    re.IGNORECASE,
+)
+_BARE_BAND_TOKEN_RE = re.compile(r"[,;]?\s*(?:and|with)?\s*\{salary_band\}", re.IGNORECASE)
+
+
+def _dedupe_salary_band_phrase(text: str) -> str:
+    """Deterministic backstop for `BRIEF_SYSTEM_PROMPT` rule 3's "use EITHER
+    the {salary_p25}/{salary_p75} range OR {salary_band}, never both in one
+    sentence": if the LLM does write both anyway, strip the redundant
+    {salary_band} mention (and its immediate connecting phrase) out of any
+    sentence that already states the range via {salary_p25}/{salary_p75} -
+    rather than failing validation/retrying over what's a phrasing
+    redundancy, not an invented or incorrect number.
+    """
+    sentences = _SENTENCE_SPLIT_RE.split(text)
+    cleaned_sentences = []
+    for sentence in sentences:
+        has_range = "{salary_p25}" in sentence or "{salary_p75}" in sentence
+        has_band = "{salary_band}" in sentence
+        if has_range and has_band:
+            sentence = _BAND_PHRASE_RE.sub("", sentence)
+            sentence = _BARE_BAND_TOKEN_RE.sub("", sentence)
+            sentence = re.sub(r"\s{2,}", " ", sentence)
+            sentence = re.sub(r"\s+([.!?,;])", r"\1", sentence).strip()
+        cleaned_sentences.append(sentence)
+    return " ".join(cleaned_sentences)
+
+
 # ---------------------------------------------------------------------------
 # Deterministic template fallback (no LLM at all)
 # ---------------------------------------------------------------------------
@@ -353,11 +394,28 @@ def _dedupe_by_text(items: list) -> list:
 
 
 # A spread (P75/P25) at or above this, with enough disclosed pay to trust it
-# (salary_n >= 5), means compensation varies wildly across postings - no
-# settled market rate - which is itself a sign the role is hard to fill
-# predictably. Chosen to be clearly beyond ordinary seniority-mix variation
-# (a ratio under 2 is normal) without being so high it never fires.
+# (salary_n >= 5), means compensation varies wildly across postings - employers
+# paying a premium at the top of the range to win out over everyone else
+# bidding for the same scarce candidates - which is itself a sign the role is
+# hard to fill predictably. Chosen to be clearly beyond ordinary seniority-mix
+# variation (a ratio under 2 is normal) without being so high it never fires.
 _WIDE_SALARY_SPREAD = 2.5
+
+# Demand-volume thresholds for the outlook rubric below. Adzuna only ever
+# tells us how many postings an employer placed (demand), never how many
+# candidates are actually available (supply) - so a HIGH number of postings
+# does not mean "lots of candidates, easy fill", it means "lots of employers
+# all fishing in the same small candidate pool at once", which is harder to
+# fill, not easier. See README's "Design decisions" for the same note.
+_VERY_HIGH_DEMAND_N = 150
+_VERY_HIGH_DEMAND_RECENT_PCT = 40.0
+_SOLID_DEMAND_N = 40
+_SOLID_DEMAND_RECENT_PCT = 25.0
+# Employer concentration (top-5 share) below this means many different
+# employers are posting for the role, not just a couple - i.e. several
+# employers actively competing for the same candidates, the "many employers
+# chasing the same profile" signal the Competitive level names explicitly.
+_LOW_CONCENTRATION_PCT = 50.0
 
 
 def _template_outlook(signals: dict) -> Outlook:
@@ -370,35 +428,68 @@ def _template_outlook(signals: dict) -> Outlook:
     there's enough disclosed pay to trust it (salary_n >= 5), the pay spread.
     `salary_disclosed_pct` (how MANY postings disclosed pay) never decides
     this - it only affects the compensation insight's confidence elsewhere.
+
+    Demand is read as *pressure on the hiring manager*, not as a sign of
+    abundant candidates (Adzuna has no talent-supply data at all - every
+    signal here is "how many postings/employers", never "how many people
+    could do this job"): the MORE postings/employers chasing the same
+    profile, the HARDER it is to fill, not easier.
     """
     n_relevant = signals["n_relevant"]
     pct_7d = signals["pct_last_7d"]
     concentration = signals["employer_concentration_pct"]
     salary_n = signals.get("salary_n", 0)
     spread = signals.get("salary_spread_ratio")
-    wide_spread = salary_n >= 5 and spread is not None and spread >= _WIDE_SALARY_SPREAD
+    wide_spread_premium_pay = salary_n >= 5 and spread is not None and spread >= _WIDE_SALARY_SPREAD
 
-    if n_relevant < 10 or concentration >= 70:
+    very_high_demand = n_relevant >= _VERY_HIGH_DEMAND_N and pct_7d >= _VERY_HIGH_DEMAND_RECENT_PCT
+    solid_demand = n_relevant >= _SOLID_DEMAND_N or pct_7d >= _SOLID_DEMAND_RECENT_PCT
+    low_concentration = concentration < _LOW_CONCENTRATION_PCT
+    modest_demand = n_relevant < _SOLID_DEMAND_N and pct_7d < _SOLID_DEMAND_RECENT_PCT
+
+    if very_high_demand or wide_spread_premium_pay:
         level = "Hard to fill"
-    elif n_relevant >= 30 and pct_7d >= 15 and concentration < 50 and not wide_spread:
-        level = "Favourable"
-    elif wide_spread:
-        level = "Hard to fill"
-    else:
+    elif solid_demand and low_concentration:
         level = "Competitive"
+    elif modest_demand:
+        level = "Favourable"
+    else:
+        # Solid (or very-high-adjacent) demand, but NOT low_concentration: a
+        # handful of employers dominate an already in-demand niche - the
+        # clearest "hard to fill" case this signal set can describe.
+        level = "Hard to fill"
 
     if n_relevant < _LOW_DATA_THRESHOLD:
-        # Still one of the three levels (decided above, same as any other
-        # run) - just honest that it's not a reliable read on this little
-        # data, instead of stating it with the same confidence a 60-posting
-        # run would get.
+        # Still one of the levels decided above, same as any other run - just
+        # honest that it's not a reliable read on this little data, instead
+        # of stating it with the same confidence a 60-posting run would get.
         reason = _low_data_caveat(n_relevant)
+    elif very_high_demand:
+        reason = (
+            f"{n_relevant} relevant postings, {pct_7d}% from the last 7 days - very high demand "
+            "means many employers competing for the same candidates at once."
+        )
+    elif wide_spread_premium_pay:
+        reason = (
+            f"Disclosed pay spread (P75/P25) is {spread}x across {salary_n} postings - "
+            "employers paying a premium to compete for scarce candidates, with no settled market rate."
+        )
+    elif level == "Competitive":
+        reason = (
+            f"{n_relevant} relevant postings, {pct_7d}% from the last 7 days, with top-5 employers "
+            f"holding only {concentration}% - solid demand spread across many employers competing "
+            "for the same profile."
+        )
+    elif level == "Favourable":
+        reason = (
+            f"Only {n_relevant} relevant postings, {pct_7d}% from the last 7 days - modest demand "
+            "means less competition from other employers chasing the same profile."
+        )
     else:
-        reason = f"{n_relevant} relevant postings, {pct_7d}% from the last 7 days, top-5 employers hold {concentration}% of postings"
-        if wide_spread:
-            reason += f", and disclosed pay spread (P75/P25) is {spread}x - no settled market rate."
-        else:
-            reason += "."
+        reason = (
+            f"{n_relevant} relevant postings, {pct_7d}% from the last 7 days, but top-5 employers "
+            f"hold {concentration}% of postings - a concentrated, in-demand niche."
+        )
     return Outlook(level=level, reason=reason)
 
 
@@ -656,11 +747,16 @@ def write_brief(state: AgentState, config=None) -> dict:
     # Validation confirmed the LLM used the placeholder tokens (not a raw
     # number) wherever it mentioned pay - substitute the real figures in now,
     # after validation, so nothing downstream ever sees a literal
-    # "{salary_median}" in the rendered brief.
+    # "{salary_median}" in the rendered brief. Deduped first (still at the
+    # token stage, before substitution) in case the LLM mentioned the range
+    # and the band in the same sentence despite rule 3 - see
+    # `_dedupe_salary_band_phrase`'s own docstring.
     placeholder_values = _salary_placeholder_values(stats)
-    summary = _substitute_salary_placeholders(narrative.summary, placeholder_values)
+    summary = _substitute_salary_placeholders(_dedupe_salary_band_phrase(narrative.summary), placeholder_values)
     narrative_insights = [
-        ni.model_copy(update={"text": _substitute_salary_placeholders(ni.text, placeholder_values)})
+        ni.model_copy(
+            update={"text": _substitute_salary_placeholders(_dedupe_salary_band_phrase(ni.text), placeholder_values)}
+        )
         for ni in narrative.insights
     ]
     # No filler: dedupe exact-text duplicates the LLM produced (never padded

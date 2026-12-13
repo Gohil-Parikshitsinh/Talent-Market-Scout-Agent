@@ -133,7 +133,10 @@ insight's `text`, write the LITERAL placeholder token instead, exactly as spelle
 and all: `{salary_median}`, `{salary_p25}`, `{salary_p75}`, or `{salary_band}`. Nothing else goes \
 in its place - not the number from the JSON, not your own guess at formatting it. These tokens \
 are replaced with the real figures (or "not enough disclosed salaries" if there isn't enough \
-data) after you respond. Writing an actual salary number anywhere is a validation failure.
+data) after you respond. Writing an actual salary number anywhere is a validation failure. In any \
+one sentence, use EITHER the `{salary_p25}`/`{salary_p75}` range OR `{salary_band}` - never both \
+together, since they say the same thing twice (a bare number range, then the same range again as \
+a pre-joined band string).
 4. `outlook_reason` must cite at least one concrete number from the OUTLOOK SIGNALS block, and \
 stay under about 300 characters.
 5. `summary` must be exactly 2-3 sentences (under about 600 characters), using only STATS/SKILLS \
@@ -183,16 +186,21 @@ OUTLOOK_RUBRIC = """\
 OUTLOOK RUBRIC (use the OUTLOOK SIGNALS numbers below to pick exactly one level, based ONLY on \
 demand signals - and pay level/spread when there's enough of it - never on how MANY postings \
 disclosed pay):
-- "Favourable" (good market for the hiring manager - lots of active candidates/postings \
-suggest an easy fill): n_relevant is high (>=30), pct_last_7d is reasonably high (>=15), employer \
-concentration (top-5 share) is LOW (<50%) - i.e. a broad, active, non-monopolised market - AND, \
-whenever salary_n >= 5, disclosed pay isn't wildly inconsistent (salary_spread_ratio, P75/P25, \
-below 2.5).
-- "Hard to fill": n_relevant is low (<10), OR employer concentration (top-5 share) is very HIGH \
-(>=70%, i.e. a handful of employers dominate all the postings, suggesting a narrow/niche market), \
-OR - whenever salary_n >= 5 - disclosed pay is wildly inconsistent across postings \
-(salary_spread_ratio >= 2.5, suggesting no settled market rate for the role).
-- "Competitive": anything in between - a real but moderately contested market.
+IMPORTANT - read demand as PRESSURE, not abundance: Adzuna only reports how many postings/ \
+employers exist for this role (demand), never how many candidates are available (supply). MORE \
+postings means MORE employers all fishing in the same small candidate pool at once - that makes \
+a role HARDER to fill, not easier. Never reason "lots of postings = lots of candidates = easy".
+- "Hard to fill": n_relevant is very HIGH (>=150) AND pct_last_7d is also very high (>=40%) - a \
+surge of employers all chasing the same profile at once; OR, whenever salary_n >= 5, disclosed \
+pay is wildly inconsistent across postings (salary_spread_ratio, P75/P25, >=2.5) with a high top \
+end - employers paying a premium to outbid each other for scarce candidates; OR employer \
+concentration (top-5 share) is NOT low (>=50%) while demand is still solid (n_relevant >= 40 OR \
+pct_last_7d >= 25%) - a concentrated, in-demand niche.
+- "Competitive": demand is solid (n_relevant >= 40, OR pct_last_7d >= 25%) AND employer \
+concentration (top-5 share) is LOW (<50%) - i.e. many different employers are competing for the \
+same profile, a real but broadly-contested market.
+- "Favourable" (good market for the hiring manager - less competing demand for the same profile): \
+n_relevant is modest (<40) AND pct_last_7d is also modest (<25%).
 IMPORTANT: salary_disclosed_pct (how many postings disclosed pay at all) must NEVER decide this \
 level - it only affects how confident the compensation insight is, never whether the market \
 itself looks easy or hard to fill.
