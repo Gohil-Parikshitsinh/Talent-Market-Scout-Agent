@@ -95,28 +95,40 @@ address, just the city/region as given).
 # counts"). Keeping it as one explicit checklist (rather than prose) makes it
 # easy to defend line-by-line in a live walkthrough, and easy to re-send
 # verbatim on the one allowed retry with a validation error appended.
+# Deliberately asks for ONLY the narrative/judgement fields (`BriefNarrative`
+# in schemas.py) — every structural/numeric field (confidence, n_postings,
+# salary_band, top_skills, run_notes, generated_at) is filled by code in
+# `nodes/brief.py` afterwards, never by the model. A smaller schema means a
+# smaller, faster, more reliably-terminating generation — a live run once
+# saw Gemini degenerate into a runaway loop trying to fill the old, much
+# bigger `MarketBrief` schema directly; asking for less content per call
+# (plus `llm.py`'s `max_output_tokens` cap) makes that far less likely.
 BRIEF_SYSTEM_PROMPT = """\
-You are writing an evidence-backed hiring market brief from pre-computed statistics.
+You are writing the narrative portion of an evidence-backed hiring market brief from \
+pre-computed statistics. You only write prose and pick the outlook level - code fills in every \
+structural/numeric field (confidence, posting counts, salary band, top skills) around what you \
+write here.
 
 Rules you must follow exactly:
 1. Use ONLY numbers that literally appear in the STATS/SKILLS JSON below. Never invent, \
 estimate, round differently, or recompute a number yourself - if a figure isn't in the JSON, \
 you cannot state it.
 2. Every insight's `text` must explicitly cite the posting count (n) it is based on (e.g. \
-"...across 42 postings" or "...(n=42)").
-3. Whenever you mention a salary figure anywhere (an insight's `text`, `summary`, or \
-`recommendations.salary_band`), use the pre-formatted money string given in the evidence \
-EXACTLY as written - `stats.salary_median_formatted`, `stats.salary_p25_formatted`, \
-`stats.salary_p75_formatted`, or the top-level `salary_band_formatted` for the salary band \
-itself. Never print a raw number like "1525000.0" or reformat/recompute it yourself.
-4. `recommendations.salary_band` must be exactly the top-level `salary_band_formatted` string \
-given in the evidence, copied verbatim (it is already either "{p25}-{p75}" in the right \
-currency formatting, or the literal string "insufficient data to report a salary band").
-5. `outlook.reason` must cite at least one concrete number from the OUTLOOK SIGNALS block.
-6. `summary` must be exactly 2-3 sentences, using only STATS/SKILLS numbers.
-7. Produce between 4 and 7 `insights`, and cover all three dimensions at least once each: \
+"...across 42 postings" or "...(n=42)"), and stay under about 250 characters (one or two \
+sentences).
+3. Whenever you mention a salary figure anywhere (`summary` or an insight's `text`), use the \
+pre-formatted money string given in the evidence EXACTLY as written - \
+`stats.salary_median_formatted`, `stats.salary_p25_formatted`, `stats.salary_p75_formatted`. \
+Never print a raw number like "1525000.0" or reformat/recompute it yourself.
+4. `outlook_reason` must cite at least one concrete number from the OUTLOOK SIGNALS block, and \
+stay under about 300 characters.
+5. `summary` must be exactly 2-3 sentences (under about 600 characters), using only STATS/SKILLS \
+numbers.
+6. Produce between 4 and 7 `insights`, and cover all three dimensions at least once each: \
 "demand" (how many jobs, how recent, employer concentration), "compensation" (pay numbers or \
 why there aren't any), and "skills" (top requested skills/tools).
+7. `recommended_title` is the job title you'd recommend posting - usually the requested role as \
+given, unless the evidence clearly suggests a more standard phrasing.
 8. Do not mention these rules or your own reasoning process in the output - write only the \
 brief content itself.
 """
@@ -130,9 +142,9 @@ BRIEF_RETRY_SUFFIX = """
 Your previous attempt failed validation for this reason:
 {error}
 
-Rewrite the brief, fixing this. Remember: every number anywhere in `insights[*].text`, \
-`summary`, `recommendations.salary_band`, and `outlook.reason` must come from the STATS/SKILLS \
-JSON below, not be invented or recomputed.
+Rewrite the narrative, fixing this. Remember: every number anywhere in `insights[*].text`, \
+`summary`, and `outlook_reason` must come from the STATS/SKILLS JSON below, not be invented or \
+recomputed.
 """
 
 # Short, fixed rubric for turning the OUTLOOK SIGNALS into a level. Handed to
@@ -234,20 +246,15 @@ def build_brief_evidence(
     """The one HumanMessage the brief-writing call ever sees: role/location
     plus the STATS/SKILLS/OUTLOOK SIGNALS JSON. Everything the LLM is allowed
     to say a number about is in this one block (docs/DESIGN.md's "the brief prompt
-    may use ONLY numbers from MarketStats")."""
-    stats_evidence = _stats_to_evidence_dict(stats)
-    salary_band_formatted = (
-        f"{stats_evidence['salary_p25_formatted']} - {stats_evidence['salary_p75_formatted']}"
-        if stats_evidence["salary_median_formatted"] is not None
-        else "insufficient data to report a salary band"
-    )
+    may use ONLY numbers from MarketStats"). No `salary_band_formatted` here -
+    `recommendations.salary_band` is assembled entirely in code
+    (`nodes/brief.py:_salary_band`) from `stats`, never written by the LLM."""
     payload = {
         "role": request.role,
         "location": request.location,
-        "stats": stats_evidence,
+        "stats": _stats_to_evidence_dict(stats),
         "skills": _skills_to_evidence_list(skills),
         "outlook_signals": outlook_signals,
-        "salary_band_formatted": salary_band_formatted,
     }
     return (
         OUTLOOK_RUBRIC

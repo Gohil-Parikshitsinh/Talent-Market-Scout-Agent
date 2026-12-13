@@ -25,7 +25,16 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from ..llm import structured
 from ..prompts import BRIEF_RETRY_SUFFIX, BRIEF_SYSTEM_PROMPT, build_brief_evidence
 from ..render import format_money
-from ..schemas import Insight, MarketBrief, Outlook, Recommendations, RunNotes, confidence_for
+from ..schemas import (
+    BriefNarrative,
+    Insight,
+    MarketBrief,
+    NarrativeInsight,
+    Outlook,
+    Recommendations,
+    RunNotes,
+    confidence_for,
+)
 from ..state import AgentState, MarketStats, SkillCount
 
 logger = logging.getLogger(__name__)
@@ -107,7 +116,7 @@ def _dimension_evidence(stats: Optional[MarketStats], skills: list[SkillCount]) 
     }
 
 
-def _n_for_insight(insight: Insight, stats: Optional[MarketStats], skills: list[SkillCount]) -> int:
+def _n_for_insight(insight: NarrativeInsight, stats: Optional[MarketStats], skills: list[SkillCount]) -> int:
     """Which real evidence count backs *this specific* insight. Demand and
     compensation insights always point at the same stat; skills insights
     differ per-insight (each is usually about one named skill), so we try to
@@ -124,17 +133,20 @@ def _n_for_insight(insight: Insight, stats: Optional[MarketStats], skills: list[
     return skills[0].n_postings if skills else (stats.n_relevant if stats else 0)
 
 
-def _overwrite_insight_evidence(
-    insights: list[Insight], stats: Optional[MarketStats], skills: list[SkillCount]
+def _assemble_insights(
+    narrative_insights: list[NarrativeInsight], stats: Optional[MarketStats], skills: list[SkillCount]
 ) -> list[Insight]:
-    """docs/DESIGN.md agent-file: "After generation, overwrite each insight's
-    confidence + n with the code value." The LLM's own confidence/n_postings
-    are never trusted past this point, by construction."""
-    overwritten = []
-    for insight in insights:
-        n = _n_for_insight(insight, stats, skills)
-        overwritten.append(insight.model_copy(update={"n_postings": n, "confidence": confidence_for(n)}))
-    return overwritten
+    """Build the full `Insight` list from the LLM's narrower `NarrativeInsight`
+    list: `confidence`/`n_postings` are never asked of the model at all
+    (`BriefNarrative` has no such fields) - they're computed fresh here from
+    the real evidence, by construction never anything the LLM could get
+    wrong (docs/DESIGN.md agent-file: "overwrite each insight's confidence + n
+    with the code value")."""
+    assembled = []
+    for ni in narrative_insights:
+        n = _n_for_insight(ni, stats, skills)
+        assembled.append(Insight(dimension=ni.dimension, text=ni.text, n_postings=n, confidence=confidence_for(n)))
+    return assembled
 
 
 # ---------------------------------------------------------------------------
@@ -173,7 +185,7 @@ def _closest_distance(n: float, valid: set[float]) -> float:
     return min(abs(n - v) for v in valid)
 
 
-def _validate_insights(insights: list[Insight], valid: set[float]) -> Optional[str]:
+def _validate_insights(insights: list[NarrativeInsight], valid: set[float]) -> Optional[str]:
     """Returns None if every number in every insight's text traces back to
     `valid` (within a small tolerance, for rounding - docs/DESIGN.md agent-file's
     own allowance), else a human-readable error describing the first offender
@@ -398,12 +410,19 @@ def _template_brief(
 # ---------------------------------------------------------------------------
 
 
-def _call_structured_brief(evidence_text: str, retry_error: Optional[str] = None):
-    """One attempt at the structured-output call. Returns the MarketBrief, or
-    None on any failure (missing runnable, bad invoke, wrong type) - the
-    caller decides what to do next (retry or template), this never raises.
+def _call_structured_narrative(evidence_text: str, retry_error: Optional[str] = None) -> Optional[BriefNarrative]:
+    """One attempt at the structured-output call for the small `BriefNarrative`
+    schema (see its docstring in schemas.py for why it's deliberately not the
+    full `MarketBrief`). Returns None on any failure (missing runnable, bad
+    invoke, wrong type) - the caller decides what to do next (retry or
+    template), this never raises.
+
+    Logged as a single warning line, no traceback: an LLM misbehaving (bad
+    output, or even a degenerate/runaway generation that raises once it hits
+    `llm.py`'s `max_output_tokens` cap) is an expected, handled failure mode
+    here, not a bug worth a stack trace in the logs.
     """
-    llm = structured(MarketBrief)
+    llm = structured(BriefNarrative)
     if llm is None:
         return None
     system_text = BRIEF_SYSTEM_PROMPT
@@ -411,11 +430,11 @@ def _call_structured_brief(evidence_text: str, retry_error: Optional[str] = None
         system_text += BRIEF_RETRY_SUFFIX.format(error=retry_error)
     try:
         result = llm.invoke([SystemMessage(system_text), HumanMessage(evidence_text)])
-    except Exception:
-        logger.exception("write_brief: structured call failed")
+    except Exception as exc:
+        logger.warning("write_brief: structured call failed (%s)", exc)
         return None
-    if not isinstance(result, MarketBrief):
-        logger.warning("write_brief: structured call returned %r, expected MarketBrief", type(result))
+    if not isinstance(result, BriefNarrative):
+        logger.warning("write_brief: structured call returned %r, expected BriefNarrative", type(result))
         return None
     return result
 
@@ -423,12 +442,15 @@ def _call_structured_brief(evidence_text: str, retry_error: Optional[str] = None
 def write_brief(state: AgentState) -> dict:
     """docs/DESIGN.md §3's `write_brief (structured output)` node.
 
-    Flow: build evidence -> ask the LLM -> validate every number in its
-    insights against that evidence -> on failure, retry once with the error
-    -> on repeated failure (or no LLM at all), fall back to a deterministic
-    template built straight from the same evidence. `run_notes` is always
-    code-filled, never from the LLM (same for every path, including both
-    LLM-written outcomes and the template).
+    Flow: build evidence -> ask the LLM for just the narrative/judgement
+    fields (`BriefNarrative`) -> validate every number in its insights
+    against that evidence -> on failure, log one quiet warning and retry once
+    with the error -> on repeated failure (or no LLM at all), fall back to a
+    deterministic template built straight from the same evidence. On
+    success, assemble the full `MarketBrief` around the narrative in code:
+    `recommendations`/`run_notes`/`generated_at` are always code-filled,
+    never from the LLM, and each insight's `confidence`/`n_postings` are
+    computed fresh rather than ever being something the LLM supplied.
     """
     request = state["request"]
     stats = state.get("stats")
@@ -446,27 +468,26 @@ def write_brief(state: AgentState) -> dict:
 
     evidence_text = build_brief_evidence(request, stats, skills, signals)
 
-    brief: Optional[MarketBrief] = _call_structured_brief(evidence_text)
+    narrative: Optional[BriefNarrative] = _call_structured_narrative(evidence_text)
     validation_error: Optional[str] = None
-    if brief is not None:
-        validation_error = _validate_insights(brief.insights, valid_numbers)
+    if narrative is not None:
+        validation_error = _validate_insights(narrative.insights, valid_numbers)
 
-    if brief is None or validation_error is not None:
-        if brief is not None and validation_error is not None:
-            logger.warning("write_brief: validation failed (%s); retrying once", validation_error)
-            brief = _call_structured_brief(evidence_text, retry_error=validation_error)
-            if brief is not None:
-                validation_error = _validate_insights(brief.insights, valid_numbers)
+    if narrative is None or validation_error is not None:
+        if narrative is not None and validation_error is not None:
+            logger.warning("write_brief: LLM narrative failed validation (%s); retrying once", validation_error)
+            narrative = _call_structured_narrative(evidence_text, retry_error=validation_error)
+            if narrative is not None:
+                validation_error = _validate_insights(narrative.insights, valid_numbers)
 
-    if brief is None or validation_error is not None:
+    if narrative is None or validation_error is not None:
         if validation_error is not None:
             run_notes = run_notes.model_copy(
                 update={"assumptions": run_notes.assumptions + [
-                    "write_brief: LLM output failed number validation twice; used a deterministic "
-                    "template brief instead."
+                    "LLM narrative failed validation; template brief used."
                 ]}
             )
-        elif brief is None:
+        elif narrative is None:
             run_notes = run_notes.model_copy(
                 update={"assumptions": run_notes.assumptions + [
                     "write_brief: structured LLM call unavailable/failed; used a deterministic "
@@ -476,11 +497,19 @@ def write_brief(state: AgentState) -> dict:
         brief = _template_brief(request.role, request.location, stats, skills, signals, run_notes)
         return {"brief": brief}
 
-    brief = brief.model_copy(
-        update={
-            "insights": _overwrite_insight_evidence(brief.insights, stats, skills),
-            "run_notes": run_notes,
-            "generated_at": datetime.now(timezone.utc).isoformat(),
-        }
+    recommendations = Recommendations(
+        job_title=narrative.recommended_title or request.role,
+        salary_band=_salary_band(stats),
+        top_skills=[s.name for s in skills[:5]],
+    )
+    brief = MarketBrief(
+        role=request.role,
+        location=request.location,
+        summary=narrative.summary,
+        insights=_assemble_insights(narrative.insights, stats, skills),
+        recommendations=recommendations,
+        outlook=Outlook(level=narrative.outlook_level, reason=narrative.outlook_reason),
+        run_notes=run_notes,
+        generated_at=datetime.now(timezone.utc).isoformat(),
     )
     return {"brief": brief}

@@ -74,6 +74,70 @@ class Insight(BaseModel):
     )
 
 
+class NarrativeInsight(BaseModel):
+    """The LLM's half of one `Insight` — just `dimension` + `text`.
+    `confidence`/`n_postings` aren't asked for at all here (unlike the old,
+    bigger `Insight` schema the LLM used to fill directly): `nodes/brief.py`
+    computes and attaches them in code after generation, so there's nothing
+    for the model to get wrong or need overwritten.
+    """
+
+    dimension: Literal["demand", "compensation", "skills"] = Field(
+        ..., description="Which of the three required areas this insight is about."
+    )
+    text: str = Field(
+        ...,
+        max_length=260,
+        description=(
+            "One or two sentences (under ~250 characters) of plain-English narration. Must use "
+            "ONLY numbers that appear in the STATS/SKILLS evidence JSON you were given (never "
+            "invent or compute a new number), and must explicitly cite the posting count (n) this "
+            "insight is based on."
+        ),
+    )
+
+
+class BriefNarrative(BaseModel):
+    """The ONLY thing a live Gemini call is ever asked to generate for the
+    brief (`nodes/brief.py:write_brief`) — deliberately much smaller than the
+    full `MarketBrief`: no confidence, no posting counts, no salary band, no
+    top-skills list, no run notes, no timestamp. Every one of those is
+    assembled in code from `MarketStats`/`SkillCount` straight after this
+    call returns. Asking for less content per call means a smaller, faster,
+    more reliably-terminating generation - the old, much bigger schema once
+    led a live Gemini call to degenerate into a runaway loop trying to fill
+    it out in full.
+    """
+
+    summary: str = Field(
+        ..., max_length=620, description="2-3 sentence executive summary (under ~600 characters), using only STATS/SKILLS numbers."
+    )
+    insights: list[NarrativeInsight] = Field(
+        ...,
+        min_length=4,
+        max_length=7,
+        description=(
+            "4-7 insights. Must include at least one each of dimension='demand', "
+            "'compensation', and 'skills' — never skip a dimension."
+        ),
+    )
+    outlook_level: Literal["Favourable", "Competitive", "Hard to fill"] = Field(
+        ..., description="Overall hiring outlook for this role/location, per the rubric you were given."
+    )
+    outlook_reason: str = Field(
+        ...,
+        max_length=320,
+        description=(
+            "One sentence (under ~300 characters) justifying `outlook_level` that cites at least "
+            "one concrete number from the OUTLOOK SIGNALS you were given — never a bare adjective "
+            "with no number attached."
+        ),
+    )
+    recommended_title: str = Field(
+        ..., description="Recommended job title to post, usually the requested role as given."
+    )
+
+
 class Recommendations(BaseModel):
     """Actionable summary a hiring manager can skim in five seconds."""
 

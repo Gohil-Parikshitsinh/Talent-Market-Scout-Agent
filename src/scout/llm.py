@@ -280,17 +280,18 @@ def _fill_search_plan(raw_text: str) -> dict:
 _BRIEF_EVIDENCE_MARKER = "STATS/SKILLS/OUTLOOK SIGNALS JSON:\n"
 
 
-def _fill_market_brief(raw_text: str) -> dict:
+def _fill_brief_narrative(raw_text: str) -> dict:
     """write_brief()'s mock: parse the STATS/SKILLS/OUTLOOK SIGNALS JSON that
     `prompts.build_brief_evidence` embedded in the prompt, and compose a
-    small, realistic `MarketBrief` that actually *cites real evidence
+    small, realistic `BriefNarrative` that actually *cites real evidence
     numbers* (rather than the generic empty-string/0/[] a schema with no
     special filler would get). This lets Phase 4's own number-validation
     check (`nodes/brief.py:_validate_insights`) exercise a believable,
     normally-passing case offline, instead of only ever seeing content-free
-    placeholders. `nodes/brief.py` overwrites `confidence`/`n_postings`/
-    `run_notes`/`generated_at` afterwards regardless, so this filler doesn't
-    need to get those exactly right — only non-invented numbers in `text`.
+    placeholders. `nodes/brief.py` assembles everything else (confidence,
+    n_postings, salary_band, top_skills, run_notes, generated_at) in code
+    straight after this, so this filler only needs to get the narrative
+    fields — and the numbers inside them — right.
     """
     idx = raw_text.find(_BRIEF_EVIDENCE_MARKER)
     if idx == -1:
@@ -305,7 +306,6 @@ def _fill_market_brief(raw_text: str) -> dict:
     signals = payload.get("outlook_signals", {}) or {}
     role = payload.get("role", "") or ""
     location = payload.get("location", "") or ""
-    salary_band_formatted = payload.get("salary_band_formatted") or "insufficient data to report a salary band"
 
     n_relevant = stats.get("n_relevant", 0) or 0
     pct_7d = stats.get("pct_last_7d", 0.0) or 0.0
@@ -317,8 +317,6 @@ def _fill_market_brief(raw_text: str) -> dict:
         {
             "dimension": "demand",
             "text": f"{n_relevant} relevant postings were found, with {pct_7d}% posted in the last 7 days (n={n_relevant}).",
-            "confidence": "High",
-            "n_postings": n_relevant,
         },
         {
             "dimension": "compensation",
@@ -328,8 +326,6 @@ def _fill_market_brief(raw_text: str) -> dict:
                 if salary_median is not None
                 else f"Only {salary_n} posting(s) disclosed pay, too few to report a salary band (n={salary_n})."
             ),
-            "confidence": "Medium",
-            "n_postings": salary_n,
         },
     ]
     for s in skills[:2]:
@@ -337,8 +333,6 @@ def _fill_market_brief(raw_text: str) -> dict:
             {
                 "dimension": "skills",
                 "text": f"{s.get('name')} was mentioned in {s.get('n_postings')} postings ({s.get('pct')}%) (n={s.get('n_postings')}).",
-                "confidence": "Medium",
-                "n_postings": s.get("n_postings", 0),
             }
         )
     while len(insights) < 4:
@@ -346,8 +340,6 @@ def _fill_market_brief(raw_text: str) -> dict:
             {
                 "dimension": "demand",
                 "text": f"{n_relevant} relevant postings underpin this brief (n={n_relevant}).",
-                "confidence": "Low",
-                "n_postings": n_relevant,
             }
         )
 
@@ -367,23 +359,14 @@ def _fill_market_brief(raw_text: str) -> dict:
         level = "Competitive"
 
     return {
-        "role": role,
-        "location": location,
         "summary": (
             f"{n_relevant} relevant postings were found for {role} in {location}, with {pct_7d}% "
             f"posted in the last 7 days."
         ),
         "insights": insights,
-        "recommendations": {
-            "job_title": role,
-            "salary_band": salary_band_formatted,
-            "top_skills": [s.get("name") for s in skills[:5]],
-        },
-        "outlook": {
-            "level": level,
-            "reason": f"n_relevant={n_relevant}, top-5 employer share={top5_share}%.",
-        },
-        "generated_at": "2026-01-01T00:00:00+00:00",
+        "outlook_level": level,
+        "outlook_reason": f"n_relevant={n_relevant}, top-5 employer share={top5_share}%.",
+        "recommended_title": role,
     }
 
 
@@ -394,7 +377,7 @@ _SPECIAL_FILLERS = {
     "ClarityCheck": _fill_clarity_check,
     "SearchPlan": _fill_search_plan,
     "SkillBatch": _fill_skill_batch,
-    "MarketBrief": _fill_market_brief,
+    "BriefNarrative": _fill_brief_narrative,
 }
 
 
@@ -519,14 +502,19 @@ def get_llm():
             check_every_n_seconds=0.1,
             max_bucket_size=2,
         )
-                # Return the raw chat model (not .with_retry()) so bind_tools() and
+        # Return the raw chat model (not .with_retry()) so bind_tools() and
         # with_structured_output() stay available; retries come from max_retries.
+        # max_output_tokens caps generation length so a degenerate/runaway
+        # completion (observed once in live testing: Gemini looping instead
+        # of terminating while filling out a big schema) can't run forever -
+        # it hits this cap and returns instead of hanging indefinitely.
         return ChatGoogleGenerativeAI(
             model=config.LLM_MODEL,
             temperature=0,
             google_api_key=config.GOOGLE_API_KEY or None,
             rate_limiter=rate_limiter,
             max_retries=3,
+            max_output_tokens=2048,
         )
 
     global _mock_singleton
