@@ -287,9 +287,17 @@ graph gives up and proceeds with a logged default instead of looping forever.
   work — there is no persistence layer. Likewise, remembered country/currency prefs
   (`nodes/intake.py`) are lost on restart and (in the CLI/tests) scoped to one process since
   no `user_id` is set, so every run shares the same `"default"` pref slot.
-- **Free-tier Gemini rate limits** apply only in `SCOUT_MODE=live` (never exercised in this
-  repo's own development/tests); `llm.py` configures an `InMemoryRateLimiter` sized for it
-  plus a 3-attempt retry, but a sustained real run could still be slow or hit quota.
+- **Free-tier Gemini quota is ~20 requests/day, per model**, and only applies in
+  `SCOUT_MODE=live` (never exercised in this repo's own development/tests). A typical run
+  costs about 7 calls (see "Design decisions" above), so the daily quota comfortably covers
+  several runs per configured model - `llm.py` configures an `InMemoryRateLimiter` to pace
+  calls, and chains every model in `LLM_MODELS` with `.with_fallbacks()` so a 429 on one moves
+  immediately to the next rather than retrying the same already-exhausted model (`max_retries`
+  is 0 for exactly this reason: our own fallback chain is the retry strategy, not the
+  individual model). **Not every model name is an independent quota pool, though** -
+  `gemini-flash-latest` and `gemini-3.7-flash` share the same daily quota as `gemini-3.8-flash`
+  on Google's backend, so listing all three in `LLM_MODELS` doesn't multiply your effective
+  quota; pick genuinely distinct model generations/families for real fallback headroom.
 - **The Streamlit UI (`app.py`) has had less testing than the CLI**: its interrupt/resume
   logic is unit-tested, but most end-to-end verification was done through `cli.py`.
 - **Both committed samples under `samples/_mock/` are mock-mode output**, not real market

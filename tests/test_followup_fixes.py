@@ -173,3 +173,17 @@ def test_model_used_is_real_model_name_on_llm_success(monkeypatch):
         assert out["brief"].run_notes.model_used == "gemini-2.0-flash"
     finally:
         llm_module._last_model_used = None
+
+
+# ---------------------------------------------------------------------------
+# Quiet third-party logs
+# ---------------------------------------------------------------------------
+
+
+def test_cli_quiets_noisy_third_party_loggers():
+    """Importing cli.py (already done at module import time above) must
+    raise httpx/httpcore/google_genai/google to WARNING, so their own
+    INFO-level chatter ("HTTP Request: ...", "AFC is enabled...") never
+    prints during a normal run."""
+    for name in ("httpx", "httpcore", "google_genai", "google"):
+        assert logging.getLogger(name).level == logging.WARNING

@@ -122,3 +122,18 @@ def test_live_mode_caps_max_output_tokens(monkeypatch):
     llm_module._mock_singleton = None
     llm_module.get_llm()
     assert captured.get("max_output_tokens") == 2048
+
+
+def test_live_mode_never_retries_within_one_model(monkeypatch):
+    """max_retries=0: a 429/503 must move straight to the next model in the
+    fallback chain, not retry the same (already rate-limited) model 3x."""
+    captured: dict = {}
+
+    class _FakeChatModel:
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+
+    monkeypatch.setattr("langchain_google_genai.ChatGoogleGenerativeAI", _FakeChatModel)
+    monkeypatch.setattr(llm_module.config, "SCOUT_MODE", "live")
+    llm_module.get_llm()
+    assert captured.get("max_retries") == 0

@@ -643,18 +643,28 @@ def _live_chat_models() -> list:
         max_bucket_size=2,
     )
     # Not .with_retry() so bind_tools()/with_structured_output() stay
-    # available on each model; retries come from max_retries. max_output_tokens
-    # caps generation length so a degenerate/runaway completion (observed
-    # once in live testing: Gemini looping instead of terminating while
-    # filling out a big schema) can't run forever - it hits this cap and
-    # returns instead of hanging indefinitely.
+    # available on each model. max_output_tokens caps generation length so a
+    # degenerate/runaway completion (observed once in live testing: Gemini
+    # looping instead of terminating while filling out a big schema) can't
+    # run forever - it hits this cap and returns instead of hanging
+    # indefinitely.
+    #
+    # max_retries=0 deliberately: a 429 (quota exhausted) or 503 (overloaded)
+    # on one model will not succeed by retrying that *same* model 2-3 more
+    # times with backoff - it just burns several seconds confirming what a
+    # single failed attempt already told us. `_chain_with_fallbacks`'s
+    # `.with_fallbacks()` is the actual retry strategy here: move straight to
+    # the next configured model instead, which might not be rate-limited at
+    # all. (A model that keeps failing for a genuinely transient reason just
+    # gets skipped this call; the next LLM call in the run tries it again
+    # from the top of the chain.)
     return [
         ChatGoogleGenerativeAI(
             model=name,
             temperature=0,
             google_api_key=config.GOOGLE_API_KEY or None,
             rate_limiter=rate_limiter,
-            max_retries=3,
+            max_retries=0,
             max_output_tokens=2048,
         )
         for name in config.LLM_MODELS

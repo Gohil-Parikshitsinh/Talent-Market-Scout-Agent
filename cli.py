@@ -29,6 +29,14 @@ from src.scout.state import Posting
 # silently drops anything below WARNING by default.
 logging.basicConfig(level=logging.INFO, format="%(message)s")
 
+# These third-party libraries log their own INFO-level chatter ("HTTP
+# Request: POST https://...", "AFC is enabled...") that would otherwise
+# print on every single live-mode LLM/Adzuna call - noise a normal run has
+# no use for. Quieted to WARNING specifically (not the root logger above) so
+# this project's own INFO diagnostics still show.
+for _noisy_logger in ("httpx", "httpcore", "google_genai", "google"):
+    logging.getLogger(_noisy_logger).setLevel(logging.WARNING)
+
 
 def _ask_questions(questions: list[str]) -> dict:
     print("\nI need a bit more detail before searching:")
