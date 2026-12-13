@@ -198,9 +198,11 @@ class RunNotes(BaseModel):
     model_used: Optional[str] = Field(
         None,
         description=(
-            "Which configured Gemini model (from LLM_MODELS) actually answered this run's LLM "
-            "calls, via the fallback chain in llm.py — visible here so a human can tell whether "
-            "a fallback model had to step in. None in mock mode, or if no live call ever succeeded."
+            "Which configured Gemini model (from LLM_MODELS) actually answered the brief-writing "
+            "call, via the fallback chain in llm.py — visible here so a human can tell whether a "
+            "fallback model had to step in. Literally \"template (no LLM)\" when write_brief fell "
+            "back to the deterministic template (no model ever produced the brief's content). None "
+            "in mock mode, or if no live call ever succeeded."
         ),
     )
 

@@ -245,7 +245,21 @@ _WHITESPACE_RE = re.compile(r"\s+")
 # hypothetical shorter substring would, and so a shorter alias doesn't shadow
 # a longer one that contains it.
 _SKILL_KEYWORDS = sorted(set(SKILL_ALIASES.keys()), key=len, reverse=True)
-_SKILL_KEYWORD_PATTERNS = [(kw, re.compile(rf"\b{re.escape(kw)}\b")) for kw in _SKILL_KEYWORDS]
+
+# A keyword immediately followed by one of these suffixes is almost always
+# describing the COMPANY or its product/culture, not a skill required of the
+# candidate (e.g. "an AI-driven company", "our cloud-powered platform") -
+# never a genuine "you must know X" requirement, so these matches are
+# excluded via the negative lookahead below. Deliberately narrow (just the
+# two clearest, most unambiguous patterns) rather than also excluding
+# "-based"/"-focused"/"-first"/etc., which are used in genuine requirement
+# phrasing too (e.g. "AWS-based deployment experience required") and would
+# risk silently dropping a real skill mention.
+_COMPANY_DESCRIPTOR_SUFFIXES = ("driven", "powered")
+_NOT_COMPANY_DESCRIPTOR = r"(?!-(?:" + "|".join(_COMPANY_DESCRIPTOR_SUFFIXES) + r")\b)"
+_SKILL_KEYWORD_PATTERNS = [
+    (kw, re.compile(rf"\b{re.escape(kw)}\b{_NOT_COMPANY_DESCRIPTOR}")) for kw in _SKILL_KEYWORDS
+]
 
 
 def extract_keyword_skills(text: str) -> list[str]:
@@ -255,6 +269,11 @@ def extract_keyword_skills(text: str) -> list[str]:
     just because a short/truncated description snippet gave the model too
     little to work with. Returns raw alias keys (not yet canonicalised);
     callers run them through `canonical_skill` like any LLM-extracted skill.
+
+    Only extracts skills required of the CANDIDATE, never a word that's
+    merely describing the company/product/culture (docs/DESIGN.md §7's
+    candidate-only distinction) - see `_COMPANY_DESCRIPTOR_SUFFIXES` above for
+    the (narrow, deliberately conservative) pattern this filters out.
     """
     text_low = text.lower()
     found: list[str] = []

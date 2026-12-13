@@ -11,6 +11,7 @@ the understood request/plan/assumptions).
 """
 
 import json
+import logging
 import sys
 import uuid
 from datetime import datetime, timezone
@@ -21,6 +22,12 @@ from langgraph.types import Command
 from src.scout.graph import build_graph
 from src.scout.llm import ModelConfigError, QuotaExhaustedError, quota_exhausted_message
 from src.scout.render import save_brief
+from src.scout.state import Posting
+
+# So the diagnostic lines nodes log at INFO (e.g. analyse.py's skill sanity
+# check) actually reach the terminal - without this, Python's logging module
+# silently drops anything below WARNING by default.
+logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 
 def _ask_questions(questions: list[str]) -> dict:
@@ -54,6 +61,19 @@ def run(raw_input: str) -> dict:
     return result
 
 
+def _save_postings_dump(postings: list[Posting], out_dir: Path) -> None:
+    """Diagnostic dump of the raw postings this run collected (id, title,
+    company, description only - no salary/url/etc.) to
+    `runs/<timestamp>/postings.json`, so a human can spot-check what the
+    skill extraction/stats pipeline actually saw without digging through
+    run.json's mixed bag of models."""
+    dump = [
+        {"id": p.id, "title": p.title, "company": p.company, "description": p.description}
+        for p in postings
+    ]
+    (out_dir / "postings.json").write_text(json.dumps(dump, indent=2), encoding="utf-8")
+
+
 def save_run(raw_input: str, state: dict) -> Path:
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
     out_dir = Path("runs") / stamp
@@ -73,6 +93,8 @@ def save_run(raw_input: str, state: dict) -> Path:
     (out_dir / "run.json").write_text(
         json.dumps(payload, indent=2, default=_json_default), encoding="utf-8"
     )
+
+    _save_postings_dump(state.get("postings", []), out_dir)
 
     if brief is not None:
         # Phase 4 (brief): write the authoritative brief.json (via

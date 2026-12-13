@@ -40,6 +40,7 @@ from ..schemas import (
     confidence_for,
 )
 from ..state import AgentState, MarketStats, SkillCount
+from ..tools import get_cached_adzuna_stats
 
 logger = logging.getLogger(__name__)
 
@@ -520,7 +521,15 @@ def _call_structured_narrative(evidence_text: str, retry_error: Optional[str] = 
     return result
 
 
-def write_brief(state: AgentState) -> dict:
+def _run_id_from_config(cfg) -> str:
+    """Mirrors tools._run_id_from_config/nodes/fetch.py's own copy: the
+    graph's thread_id doubles as the Adzuna call/cache-hit tally's key."""
+    if not cfg:
+        return "default"
+    return (cfg.get("configurable") or {}).get("thread_id") or "default"
+
+
+def write_brief(state: AgentState, config=None) -> dict:
     """docs/DESIGN.md §3's `write_brief (structured output)` node.
 
     Flow: build evidence -> ask the LLM for just the narrative/judgement
@@ -540,11 +549,16 @@ def write_brief(state: AgentState) -> dict:
     valid_numbers = _valid_numbers(stats, skills, signals)
     raw_salary_values = _raw_salary_values(stats)
 
+    assumptions = list(state.get("assumptions", []))
+    adzuna_stats = get_cached_adzuna_stats(_run_id_from_config(config))
+    if adzuna_stats["calls"]:
+        assumptions.append(f"Adzuna: {adzuna_stats['calls']} calls, {adzuna_stats['cache_hits']} from cache")
+
     run_notes = RunNotes(
         questions_asked=state.get("qa_log", []),
         postings_analysed=len(state.get("postings", [])),
         fetch_attempts=state.get("fetch_attempts", 0),
-        assumptions=list(state.get("assumptions", [])),
+        assumptions=assumptions,
         errors=list(state.get("api_errors", [])),
     )
 
@@ -562,20 +576,18 @@ def write_brief(state: AgentState) -> dict:
             if narrative is not None:
                 validation_error = _validate_narrative(narrative, valid_numbers, raw_salary_values)
 
-    # Whichever model actually answered (any LLM call this run, not just this
-    # node's own) - surfaced for visibility into the fallback chain, None in
-    # mock mode. Read once the narrative call (and its one retry) is done, so
-    # it reflects this node's own attempt too, not just earlier nodes'.
-    model_used = get_last_model_used()
-
     if narrative is None or validation_error is not None:
+        # The brief itself was never actually written by an LLM (the template
+        # is pure Python) - say so plainly rather than reporting whatever
+        # model happened to answer an earlier node's call this run, which
+        # would misleadingly suggest the brief's own content came from it.
         if validation_error is not None:
             run_notes = run_notes.model_copy(
                 update={
                     "assumptions": run_notes.assumptions + [
                         "LLM narrative failed validation; template brief used."
                     ],
-                    "model_used": model_used,
+                    "model_used": "template (no LLM)",
                 }
             )
         elif narrative is None:
@@ -585,13 +597,16 @@ def write_brief(state: AgentState) -> dict:
                         "write_brief: structured LLM call unavailable/failed; used a deterministic "
                         "template brief instead."
                     ],
-                    "model_used": model_used,
+                    "model_used": "template (no LLM)",
                 }
             )
         brief = _template_brief(request.role, request.location, stats, skills, signals, run_notes)
         return {"brief": brief}
 
-    run_notes = run_notes.model_copy(update={"model_used": model_used})
+    # Whichever model actually answered this node's own narrative call,
+    # None in mock mode - this IS the model that wrote the brief, unlike the
+    # template-fallback branches above.
+    run_notes = run_notes.model_copy(update={"model_used": get_last_model_used()})
 
     # Validation confirmed the LLM used the placeholder tokens (not a raw
     # number) wherever it mentioned pay - substitute the real figures in now,

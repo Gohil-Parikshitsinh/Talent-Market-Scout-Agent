@@ -64,3 +64,17 @@ def force_mock_mode(monkeypatch):
     §11: tests must never be able to exercise the real Gemini/Adzuna path."""
     monkeypatch.setenv("SCOUT_MODE", "mock")
     monkeypatch.setattr(scout_config, "SCOUT_MODE", "mock")
+
+
+@pytest.fixture(autouse=True)
+def isolated_adzuna_cache(tmp_path, monkeypatch):
+    """Redirect the on-disk Adzuna response cache (tools.py's
+    `_ADZUNA_CACHE_DIR`) to a fresh temp directory per test. Without this, a
+    test that exercises `_fetch_page_live` directly (e.g. test_api_errors.py's
+    retry tests) could read a stale cache file left by a developer's earlier
+    real live run with matching query params - silently skipping the retry
+    path the test means to exercise - and would otherwise write real files
+    into the repo's own `.cache/` directory on every test run."""
+    from src.scout import tools as scout_tools
+
+    monkeypatch.setattr(scout_tools, "_ADZUNA_CACHE_DIR", tmp_path / "adzuna_cache")

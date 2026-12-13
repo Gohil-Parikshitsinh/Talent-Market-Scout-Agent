@@ -25,8 +25,10 @@ rather than inventing a new `run_id` state field keeps `state.py` untouched
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -50,6 +52,11 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 _POSTINGS_CACHE: dict[str, list[Posting]] = {}
 _ERRORS_CACHE: dict[str, list[str]] = {}
+
+# Per-run Adzuna call/cache-hit tally (same run_id-keyed, never-cleared
+# pattern as the two caches above) - read by `nodes/brief.py:write_brief` to
+# log "Adzuna: N calls, M from cache" in the run notes.
+_ADZUNA_STATS: dict[str, dict[str, int]] = {}
 
 # Sentinel `what` values a caller (test or node) can pass to force a specific
 # failure mode without touching the network, in *either* mode — this keeps
@@ -80,12 +87,20 @@ def get_cached_errors(run_id: str) -> list[str]:
     return list(_ERRORS_CACHE.get(run_id, []))
 
 
+def get_cached_adzuna_stats(run_id: str) -> dict:
+    """{"calls": total live Adzuna fetches this run, "cache_hits": how many
+    were served from `.cache/adzuna/` instead of a real request}. Both 0 in
+    mock mode - the on-disk cache only applies to real HTTP calls."""
+    return dict(_ADZUNA_STATS.get(run_id, {"calls": 0, "cache_hits": 0}))
+
+
 def clear_run_cache(run_id: str) -> None:
     """Not called anywhere in the main pipeline (each CLI/Streamlit run gets a
     fresh thread_id, so there's nothing to clear) — exposed for tests that
     reuse a fixed run_id across cases and need a clean slate."""
     _POSTINGS_CACHE.pop(run_id, None)
     _ERRORS_CACHE.pop(run_id, None)
+    _ADZUNA_STATS.pop(run_id, None)
 
 
 # ---------------------------------------------------------------------------
@@ -173,16 +188,89 @@ def _request_adzuna(what: str, where: str, country: str, page: int, max_days_old
         return response.json()
 
 
-def _fetch_page_live(what: str, where: str, country: str, page: int, max_days_old: int) -> dict:
+# ---------------------------------------------------------------------------
+# On-disk Adzuna response cache (live mode only)
+# ---------------------------------------------------------------------------
+# CWD-relative, same convention as cli.py's "runs/<timestamp>/" (an ephemeral
+# runtime artifact of wherever the process is run from, not a package-shipped
+# fixture like `_FIXTURES_DIR` below). One file per distinct
+# (what, where, country, page, max_days_old) query, so repeat searches across
+# runs - or across a broaden retry re-hitting an earlier variant - reuse the
+# same response instead of spending another one of the day's ~20 Adzuna calls.
+_ADZUNA_CACHE_DIR = Path(".cache") / "adzuna"
+_ADZUNA_CACHE_TTL_SECONDS = 24 * 60 * 60
+
+
+def _adzuna_cache_key(what: str, where: str, country: str, page: int, max_days_old: int) -> str:
+    raw = f"{what}|{where}|{country}|{page}|{max_days_old}"
+    return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _adzuna_cache_path(key: str) -> Path:
+    return _ADZUNA_CACHE_DIR / f"{key}.json"
+
+
+def _read_adzuna_cache(key: str) -> Optional[dict]:
+    """None if there's no cache entry, it's past its 24h TTL, it's corrupt, or
+    `SCOUT_NO_CACHE=1` is set — any of which means "fetch live instead",
+    never a crash."""
+    if config.SCOUT_NO_CACHE:
+        return None
+    path = _adzuna_cache_path(key)
+    if not path.exists():
+        return None
     try:
-        return _request_adzuna(what, where, country, page, max_days_old)
+        envelope = json.loads(path.read_text(encoding="utf-8"))
+        cached_at = datetime.fromisoformat(envelope["cached_at"])
+        age = (datetime.now(timezone.utc) - cached_at).total_seconds()
+        if age > _ADZUNA_CACHE_TTL_SECONDS:
+            return None
+        return envelope["response"]
+    except Exception:
+        logger.debug("tools: unreadable/corrupt Adzuna cache file %s, fetching live instead", path, exc_info=True)
+        return None
+
+
+def _write_adzuna_cache(key: str, response: dict) -> None:
+    """Best-effort: a cache write failure (read-only filesystem, disk full)
+    must never fail the search itself - the response was already fetched."""
+    try:
+        path = _adzuna_cache_path(key)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        envelope = {"cached_at": datetime.now(timezone.utc).isoformat(), "response": response}
+        path.write_text(json.dumps(envelope), encoding="utf-8")
+    except Exception:
+        logger.debug("tools: couldn't write Adzuna cache file for key %s", key, exc_info=True)
+
+
+def _record_adzuna_call(run_id: str, from_cache: bool) -> None:
+    stats = _ADZUNA_STATS.setdefault(run_id, {"calls": 0, "cache_hits": 0})
+    stats["calls"] += 1
+    if from_cache:
+        stats["cache_hits"] += 1
+
+
+def _fetch_page_live(what: str, where: str, country: str, page: int, max_days_old: int, run_id: str = "default") -> dict:
+    key = _adzuna_cache_key(what, where, country, page, max_days_old)
+    cached = _read_adzuna_cache(key)
+    if cached is not None:
+        _record_adzuna_call(run_id, from_cache=True)
+        return cached
+
+    _record_adzuna_call(run_id, from_cache=False)
+    try:
+        response = _request_adzuna(what, where, country, page, max_days_old)
     except Exception as exc:
         # Final failure after tenacity's 3 attempts (or a non-retryable error):
         # return the same {"error", "results": []} shape a mock failure
         # returns, never raise — docs/DESIGN.md §7 "never raise out of a node for
-        # external failures" extends to the client it calls.
+        # external failures" extends to the client it calls. Never cached -
+        # an error isn't a response worth reusing for the next 24h.
         logger.warning("Adzuna request failed: %s", exc)
         return {"error": str(exc), "results": [], "count": 0}
+
+    _write_adzuna_cache(key, response)
+    return response
 
 
 # ---------------------------------------------------------------------------
@@ -232,14 +320,15 @@ def _fetch_page_mock(what: str, where: str, country: str, page: int, max_days_ol
     return _load_fixture("empty")
 
 
-def _fetch_page(what: str, where: str, country: str, page: int, max_days_old: int) -> dict:
+def _fetch_page(what: str, where: str, country: str, page: int, max_days_old: int, run_id: str = "default") -> dict:
     """Single dispatch point: simulated failures first (either mode), then
     live vs mock — so nothing downstream of this function needs to know or
-    care which mode produced the result."""
+    care which mode produced the result. `run_id` only matters for live mode's
+    Adzuna call/cache-hit tally (`get_cached_adzuna_stats`); mock mode ignores it."""
     if what in _SIMULATED_FAILURES:
         return {"error": _SIMULATED_FAILURES[what], "results": [], "count": 0}
     if config.SCOUT_MODE == "live":
-        return _fetch_page_live(what, where, country, page, max_days_old)
+        return _fetch_page_live(what, where, country, page, max_days_old, run_id)
     return _fetch_page_mock(what, where, country, page, max_days_old)
 
 
@@ -269,7 +358,7 @@ def search_jobs(
     samples: [{title, company, location}, ...]}.
     """
     run_id = _run_id_from_config(config)
-    raw = _fetch_page(what, where, country, page, max_days_old)
+    raw = _fetch_page(what, where, country, page, max_days_old, run_id)
 
     error = raw.get("error")
     postings = [p for p in (_raw_to_posting(r) for r in raw.get("results", [])) if p is not None]

@@ -61,6 +61,13 @@ ADZUNA_APP_KEY = os.getenv("ADZUNA_APP_KEY", "")
 # partitions its whole catalogue by country so *some* value is always needed.
 ADZUNA_COUNTRY = os.getenv("ADZUNA_COUNTRY", "in")
 
+# Live mode caches each raw Adzuna response under .cache/adzuna/ (24h expiry,
+# see tools.py) so re-running the same what/where/country/page/max_days_old
+# query doesn't spend another API call. Set to force every call fresh
+# (e.g. while iterating on a fixture or chasing a live bug) without having to
+# delete the cache directory by hand.
+SCOUT_NO_CACHE = os.getenv("SCOUT_NO_CACHE", "") == "1"
+
 # ---------------------------------------------------------------------------
 # Fixed thresholds — docs/DESIGN.md §3 "Fixed thresholds". Keeping these as plain
 # module constants (not env-configurable) is deliberate: they encode the

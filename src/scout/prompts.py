@@ -198,22 +198,36 @@ Always cite the specific number(s) that drove your choice in `outlook.reason`.
 # ---------------------------------------------------------------------------
 
 SKILL_BATCH_SYSTEM_PROMPT = """\
-You extract concrete, nameable skills/tools/technologies from job postings.
+You extract concrete, nameable skills/tools/technologies REQUIRED OF THE CANDIDATE from job \
+postings.
 
-For each posting below, read its title and description and list every concrete skill it \
-mentions - specific tools, languages, platforms, certifications, or clearly-named competencies \
-(e.g. "SQL", "Excel", "Python", "Power BI", "Tableau", "AWS", "statistics", "communication").
+For each posting below, read its title and description and list every concrete skill the \
+CANDIDATE is expected to have or use - specific tools, languages, platforms, certifications, or \
+clearly-named competencies (e.g. "SQL", "Excel", "Python", "Power BI", "Tableau", "AWS", \
+"statistics", "communication"). Check the title too - it often names the role's core skill \
+directly (e.g. a "Power BI Developer" title names "Power BI" as a required skill even if the \
+description doesn't repeat it).
+
+CRITICAL distinction - candidate requirement vs. company/product description:
+Only extract a skill/technology when the posting is describing something the CANDIDATE must \
+know, use, or do. NEVER extract a skill/technology only because it describes the COMPANY, its \
+product, its industry, or its culture. For example, if a posting says the company is \
+"AI-driven" or "an AI-driven company", that is describing the company, NOT a requirement that \
+the candidate knows AI/Machine Learning - do not extract it. Likewise "cloud-based platform", \
+"data-driven culture", "fast-paced environment" describe the company/environment, not a \
+candidate skill. Only extract AI/Cloud/etc. when the posting actually asks the candidate to \
+have experience with it (e.g. "experience with AWS", "must know Python", "proficiency in SQL").
 
 Rules:
-- Only extract something that is actually named in the text. Never invent a skill the posting \
-doesn't mention.
+- Only extract something that is actually named in the text AND is framed as a candidate \
+requirement/competency, never a company/product/culture descriptor.
 - Do not invent vague, abstract concepts that aren't literally named as a skill (e.g. don't \
 write "data quality" or "business acumen" unless that exact phrase - or a clear synonym - \
 appears in the text).
 - A short, generic soft skill (e.g. "communication", "teamwork") is fine to extract ONLY if it \
-is explicitly named in the text, not inferred from the job's general nature.
-- If a posting mentions nothing concrete, return an empty skills list for it rather than \
-guessing.
+is explicitly named as something the candidate needs, not inferred from the job's general nature.
+- If a posting mentions nothing concrete that's actually required of the candidate, return an \
+empty skills list for it rather than guessing.
 """
 
 

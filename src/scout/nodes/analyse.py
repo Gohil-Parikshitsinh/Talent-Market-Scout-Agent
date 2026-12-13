@@ -12,6 +12,7 @@ a typical run's skill extraction costs one LLM call, not several).
 from __future__ import annotations
 
 import logging
+import re
 from collections import defaultdict
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -24,6 +25,24 @@ from ..prompts import SKILL_BATCH_SYSTEM_PROMPT
 from ..state import AgentState, Posting, PostingSkills, SkillBatch, SkillCount
 
 logger = logging.getLogger(__name__)
+
+# A cheap, independent sanity check on the extraction pipeline above: a
+# direct keyword count over the raw descriptions, logged (not asserted)
+# so a human can eyeball whether the LLM+keyword extraction's own counts
+# are in the right ballpark - if e.g. "12 of 60 mention SQL" gets logged but
+# the final SkillCount for SQL says n_postings=2, that's a sign something
+# upstream (truncation, a bad batch) silently under-counted.
+_SQL_RE = re.compile(r"\bsql\b", re.IGNORECASE)
+_EXCEL_RE = re.compile(r"\bexcel\b", re.IGNORECASE)
+
+
+def _log_skill_sanity_check(postings: list[Posting]) -> None:
+    n = len(postings)
+    if not n:
+        return
+    sql_n = sum(1 for p in postings if _SQL_RE.search(p.description or ""))
+    excel_n = sum(1 for p in postings if _EXCEL_RE.search(p.description or ""))
+    logger.info("%d of %d descriptions mention SQL, %d mention Excel", sql_n, n, excel_n)
 
 # Always surfaced in run notes (nodes/brief.py's RunNotes.assumptions): Adzuna
 # truncates `description` to ~500 chars server-side, and `_compact` below
@@ -192,6 +211,8 @@ def merge_analysis(state: AgentState) -> dict:
     batches: list[SkillBatch] = state.get("batch_results", [])
     assumptions: list[str] = list(state.get("assumptions", []))
     api_errors: list[str] = list(state.get("api_errors", []))
+
+    _log_skill_sanity_check(state.get("postings", []))
 
     total_batches = len(batches)
     failed_batches = 0
