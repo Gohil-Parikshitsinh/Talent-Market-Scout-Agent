@@ -1,0 +1,87 @@
+{
+  "raw_input": "Data Analyst, Bangalore",
+  "request": {
+    "role": "Data Analyst",
+    "location": "Bangalore",
+    "country": "in",
+    "seniority": null,
+    "work_mode": null,
+    "currency": "INR"
+  },
+  "clarity": {
+    "is_clear": true,
+    "questions": [],
+    "reason": "Both the role 'Data Analyst' and the location 'Bangalore, India' are specific and unambiguous."
+  },
+  "qa_log": [],
+  "clarify_rounds": 0,
+  "plan": {
+    "title_variants": [
+      "Data Analyst",
+      "Data Analytics Specialist",
+      "Business Intelligence Analyst",
+      "BI Analyst"
+    ],
+    "country": "in",
+    "where": "Bangalore",
+    "max_days_old": 30,
+    "target_n": 100
+  },
+  "assumptions": [
+    "Dropped 1 disclosed salary outlier(s) outside 1.5x IQR before computing median/P25/P75.",
+    "Adzuna returns truncated descriptions (~500 chars); skill shares are a lower bound."
+  ],
+  "brief": {
+    "role": "Data Analyst",
+    "location": "Bangalore",
+    "summary": "Bangalore shows robust hiring activity for Data Analysts with 108 relevant postings, 29.6% of which appeared in the last 7 days. Benchmark compensation stands at \u20b916.50 LPA, spanning \u20b913.62 LPA - \u20b920.00 LPA. Leading requirements include Business Intelligence at 15.7% and Artificial Intelligence at 11.1% of postings.",
+    "insights": [
+      {
+        "dimension": "demand",
+        "text": "Market demand is active and broad across 108 postings, with 29.6% added in the last 7 days and an employer concentration of 17.6%.",
+        "confidence": "High",
+        "n_postings": 108
+      },
+      {
+        "dimension": "compensation",
+        "text": "Across 8 postings disclosing pay, the median compensation is \u20b916.50 LPA, with the typical range falling within \u20b913.62 LPA - \u20b920.00 LPA.",
+        "confidence": "Low",
+        "n_postings": 8
+      },
+      {
+        "dimension": "skills",
+        "text": "Across 108 postings, top requirements include Business Intelligence (17 postings, 15.7%), Artificial Intelligence (12 postings, 11.1%), and Power BI (10 postings, 9.3%).",
+        "confidence": "Medium",
+        "n_postings": 17
+      }
+    ],
+    "recommendations": {
+      "job_title": "Data Analyst",
+      "salary_band": "\u20b913.62 LPA - \u20b920.00 LPA",
+      "top_skills": [
+        "Business Intelligence",
+        "Artificial Intelligence",
+        "Power BI",
+        "SQL",
+        "Data Analytics"
+      ]
+    },
+    "outlook": {
+      "level": "Favourable",
+      "reason": "Conditions are favourable with 108 postings, 29.6% added in the last 7 days, a low employer concentration of 17.6%, and a consistent salary spread ratio of 1.47 across 8 disclosed salaries."
+    },
+    "run_notes": {
+      "questions_asked": [],
+      "postings_analysed": 108,
+      "fetch_attempts": 1,
+      "assumptions": [
+        "Dropped 1 disclosed salary outlier(s) outside 1.5x IQR before computing median/P25/P75.",
+        "Adzuna returns truncated descriptions (~500 chars); skill shares are a lower bound.",
+        "Adzuna: 5 calls, 0 from cache"
+      ],
+      "errors": [],
+      "model_used": "gemini-3.8-flash"
+    },
+    "generated_at": "2026-12-13T08:21:43.839404+00:00"
+  }
+}
