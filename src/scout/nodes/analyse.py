@@ -18,7 +18,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import Send
 
 from .. import config
-from ..llm import QuotaExhaustedError, structured
+from ..llm import ModelConfigError, QuotaExhaustedError, structured
 from ..normalise import canonical_skill, extract_keyword_skills
 from ..prompts import SKILL_BATCH_SYSTEM_PROMPT
 from ..state import AgentState, Posting, PostingSkills, SkillBatch, SkillCount
@@ -143,7 +143,7 @@ def analyse_batch(batch_state: dict) -> dict:
             invoked = llm.invoke(
                 [SystemMessage(content=SKILL_BATCH_SYSTEM_PROMPT), HumanMessage(content=_build_prompt(role, batch))]
             )
-        except QuotaExhaustedError:
+        except (QuotaExhaustedError, ModelConfigError):
             raise
         except Exception as exc:
             logger.warning(

@@ -26,7 +26,7 @@ from typing import Optional
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from .. import config
-from ..llm import QuotaExhaustedError, get_last_model_used, structured
+from ..llm import ModelConfigError, QuotaExhaustedError, get_last_model_used, structured
 from ..prompts import BRIEF_RETRY_SUFFIX, BRIEF_SYSTEM_PROMPT, build_brief_evidence
 from ..render import format_money
 from ..schemas import (
@@ -438,7 +438,7 @@ def _call_structured_narrative(evidence_text: str, retry_error: Optional[str] = 
         system_text += BRIEF_RETRY_SUFFIX.format(error=retry_error)
     try:
         result = llm.invoke([SystemMessage(system_text), HumanMessage(evidence_text)])
-    except QuotaExhaustedError:
+    except (QuotaExhaustedError, ModelConfigError):
         raise
     except Exception as exc:
         logger.warning("write_brief: structured call failed (%s)", exc, exc_info=config.DEBUG_LOGS)

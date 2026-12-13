@@ -554,6 +554,48 @@ def _is_quota_error(exc: BaseException) -> bool:
     return any(s in text for s in ("429", "resourceexhausted", "resource_exhausted", "quota", "rate limit"))
 
 
+class ModelConfigError(RuntimeError):
+    """Raised for a configuration/model-availability problem that's hopeless
+    to retry within this run: `LLM_MODELS` is empty/unset, or every model in
+    the chain failed with a 404 (model doesn't exist), 401/403 (missing or
+    invalid API key), or a similar unrecoverable auth/config error.
+
+    Deliberately distinct from `QuotaExhaustedError` (a 429 is worth retrying
+    tomorrow) and from an ordinary caught-and-degraded `Exception` (a
+    transient failure worth falling back gracefully from): a bad model name
+    or API key will never succeed no matter how many times this run retries
+    it, so there's nothing to degrade to — every node re-raises this before
+    its own generic `except Exception` catch, exactly like
+    `QuotaExhaustedError`, so it propagates all the way up to
+    `cli.py`/`app.py` and a brief is never produced from a run where no LLM
+    call ever actually succeeded.
+    """
+
+
+def _is_model_config_error(exc: BaseException) -> bool:
+    """Best-effort sniff for "this model doesn't exist" / "this API key is
+    missing or bad" - unlike a 429 (worth retrying later) or an ordinary
+    transient failure (worth degrading gracefully), this is a configuration
+    mistake no retry within this run will fix."""
+    text = f"{type(exc).__name__} {exc}".lower()
+    return any(
+        s in text
+        for s in (
+            "404", "not_found", "not found", "model not found",
+            "401", "403", "permission_denied", "permissiondenied",
+            "unauthenticated", "invalid api key", "api key not valid", "api_key_invalid",
+        )
+    )
+
+
+def _short_reason(exc: BaseException) -> str:
+    """First line of the exception's message, trimmed - a raw API error
+    payload can be long multi-line JSON; the one clean line cli.py/app.py
+    print only needs enough to say what went wrong."""
+    text = str(exc).strip().splitlines()[0] if str(exc).strip() else type(exc).__name__
+    return text if len(text) <= 160 else text[:160] + "…"
+
+
 # Last model in `config.LLM_MODELS` that actually answered a live call
 # (whichever one the fallback chain landed on) — surfaced in the brief's
 # run notes (`nodes/brief.py:write_brief`) so a human can see which model in
@@ -577,7 +619,14 @@ def _live_chat_models() -> list:
     configured priority order, sharing one rate limiter (paces calls overall;
     each model has its own independent free-tier quota, but there's no reason
     to hammer the API faster than this regardless of which one answers).
+
+    Raises `ModelConfigError` immediately (before any API call) if
+    `LLM_MODELS` is empty - there's no dead default model id to silently
+    fall back to, so a human must configure at least one.
     """
+    if not config.LLM_MODELS:
+        raise ModelConfigError("Set LLM_MODELS in .env (e.g. gemini-3.5-flash,gemini-flash-latest)")
+
     from langchain_google_genai import ChatGoogleGenerativeAI
     from langchain_core.rate_limiters import InMemoryRateLimiter
 
@@ -613,13 +662,12 @@ def _chain_with_fallbacks(bind: Callable[[Any], Runnable]) -> Runnable:
     m.bind_tools(tools)`) to every model in `config.LLM_MODELS`, tag each one
     so a successful call records which model answered
     (`_record_model_used`), chain them in order with `.with_fallbacks()` (a
-    429 or any other failure on one model moves to the next), and translate
-    a chain where every model failed on quota into `QuotaExhaustedError`
-    instead of the raw underlying exception.
+    429 or any other failure on one model moves to the next), and translates
+    a chain where every model failed on quota into `QuotaExhaustedError`, or
+    on a 404/401/403 config problem into `ModelConfigError`, instead of the
+    raw underlying exception.
     """
-    models = _live_chat_models()
-    if not models:
-        raise RuntimeError("LLM_MODELS is empty; configure at least one Gemini model id")
+    models = _live_chat_models()  # raises ModelConfigError if LLM_MODELS is empty
 
     def _tagged(name: str, runnable: Runnable) -> Runnable:
         def _invoke(x):
@@ -633,7 +681,7 @@ def _chain_with_fallbacks(bind: Callable[[Any], Runnable]) -> Runnable:
     primary, *fallbacks = tagged
     chain = primary.with_fallbacks(fallbacks) if fallbacks else primary
 
-    def _invoke_with_quota_detection(x):
+    def _invoke_with_error_detection(x):
         try:
             return chain.invoke(x)
         except Exception as exc:
@@ -642,9 +690,14 @@ def _chain_with_fallbacks(bind: Callable[[Any], Runnable]) -> Runnable:
                     "Gemini free-tier quota used up for all configured models "
                     f"({', '.join(config.LLM_MODELS)})."
                 ) from exc
+            if _is_model_config_error(exc):
+                raise ModelConfigError(
+                    f"⚠ Model '{config.LLM_MODELS[-1]}' not available: {_short_reason(exc)}. "
+                    "Update LLM_MODELS in .env."
+                ) from exc
             raise
 
-    return RunnableLambda(_invoke_with_quota_detection)
+    return RunnableLambda(_invoke_with_error_detection)
 
 
 def get_llm():
@@ -661,10 +714,7 @@ def get_llm():
     directly whenever quota-resilience matters.
     """
     if config.SCOUT_MODE == "live":
-        models = _live_chat_models()
-        if not models:
-            raise RuntimeError("LLM_MODELS is empty; configure at least one Gemini model id")
-        return models[0]
+        return _live_chat_models()[0]  # raises ModelConfigError if LLM_MODELS is empty
 
     global _mock_singleton
     if _mock_singleton is None:
@@ -684,12 +734,19 @@ def structured(model_cls: type[BaseModel]):
     incompatible schema) so the caller can fall back to a heuristic default —
     nodes still need their own try/except around `.invoke(...)` for runtime
     failures (bad model output, API errors, `QuotaExhaustedError`), since
-    those can only happen once real input is supplied.
+    those can only happen once real input is supplied. The one exception:
+    `QuotaExhaustedError`/`ModelConfigError` are re-raised here too, not
+    swallowed - `_live_chat_models()` (called while *building* the chain, not
+    just while invoking it) raises `ModelConfigError` immediately if
+    `LLM_MODELS` is empty, and that must never be treated as "no LLM
+    available this time, degrade gracefully".
     """
     try:
         if config.SCOUT_MODE == "live":
             return _chain_with_fallbacks(lambda m: m.with_structured_output(model_cls))
         return get_llm().with_structured_output(model_cls)
+    except (QuotaExhaustedError, ModelConfigError):
+        raise
     except Exception as exc:
         logger.warning(
             "structured(%s): failed to build structured-output runnable (%s)",

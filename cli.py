@@ -19,7 +19,7 @@ from pathlib import Path
 from langgraph.types import Command
 
 from src.scout.graph import build_graph
-from src.scout.llm import QuotaExhaustedError, quota_exhausted_message
+from src.scout.llm import ModelConfigError, QuotaExhaustedError, quota_exhausted_message
 from src.scout.render import save_brief
 
 
@@ -96,6 +96,12 @@ def main() -> None:
         # Clean one-line exit, no traceback: every model in LLM_MODELS is
         # quota-exhausted, so there's nothing more this run can do.
         print(quota_exhausted_message())
+        raise SystemExit(1)
+    except ModelConfigError as exc:
+        # Clean one-line exit, no traceback: LLM_MODELS is empty, or every
+        # configured model is unavailable/misconfigured — the message is
+        # already the exact line to show (see llm.py's raise sites).
+        print(str(exc))
         raise SystemExit(1)
 
     print("\n--- Request understood ---")

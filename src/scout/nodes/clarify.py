@@ -14,7 +14,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.types import interrupt
 
 from .. import config
-from ..llm import QuotaExhaustedError, structured
+from ..llm import ModelConfigError, QuotaExhaustedError, structured
 from ..prompts import CLARITY_SYSTEM_PROMPT, INTAKE_SYSTEM_PROMPT
 from ..state import AgentState, ClarityCheck, HiringRequest, QA
 
@@ -95,7 +95,7 @@ def _merge_answers(request: HiringRequest, pairs: list[tuple[str, str]]) -> Hiri
                     HumanMessage(content=f"{merged.role}, {merged.location}"),
                 ]
             )
-        except QuotaExhaustedError:
+        except (QuotaExhaustedError, ModelConfigError):
             raise
         except Exception as exc:
             logger.warning("clarify: structured re-parse of merged answers failed (%s)", exc, exc_info=config.DEBUG_LOGS)
@@ -133,7 +133,7 @@ def assess_clarity(state: AgentState) -> dict:
     if llm is not None:
         try:
             clarity = llm.invoke([SystemMessage(content=CLARITY_SYSTEM_PROMPT), HumanMessage(content=context)])
-        except QuotaExhaustedError:
+        except (QuotaExhaustedError, ModelConfigError):
             raise
         except Exception as exc:
             logger.warning("assess_clarity: structured call failed (%s)", exc, exc_info=config.DEBUG_LOGS)

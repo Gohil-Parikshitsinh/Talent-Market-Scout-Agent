@@ -27,7 +27,7 @@ from langgraph.types import Command
 
 from src.scout import config as scout_config
 from src.scout.graph import build_graph
-from src.scout.llm import QuotaExhaustedError, quota_exhausted_message
+from src.scout.llm import ModelConfigError, QuotaExhaustedError, quota_exhausted_message
 from src.scout.render import render_brief
 
 st.set_page_config(page_title="Talent Market Scout", page_icon="\U0001F50D", layout="wide")
@@ -76,13 +76,18 @@ def _run_config() -> dict:
 
 def _invoke_or_show_quota_error(invoke):
     """Run one `graph.invoke(...)` call, the same clean way both call sites
-    below need: if every model in LLM_MODELS is quota-exhausted, show the
+    below need: if every model in LLM_MODELS is quota-exhausted, or
+    LLM_MODELS is empty/every model is unavailable/misconfigured, show the
     one-line message (no traceback) and stop this interaction rather than
     rendering a half-finished result."""
     try:
         return invoke()
     except QuotaExhaustedError:
         st.error(quota_exhausted_message())
+        st.stop()
+    except ModelConfigError as exc:
+        # The message is already the exact line to show (see llm.py's raise sites).
+        st.error(str(exc))
         st.stop()
 
 

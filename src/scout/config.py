@@ -32,7 +32,20 @@ GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
 # exhausted) or any other failure on one model automatically moves to the
 # next, and only raises `QuotaExhaustedError` once every model in the chain
 # has been tried and failed on quota.
-LLM_MODELS = [m.strip() for m in os.getenv("LLM_MODELS", "gemini-2.0-flash,gemini-1.5-flash").split(",") if m.strip()]
+#
+# Deliberately NO dead default model id here: a model that happens to work
+# today can stop existing tomorrow (Gemini model ids get retired), so
+# silently falling back to a hardcoded name would just swap one way of
+# failing live mode for a worse, harder-to-diagnose one. `LLM_MODEL`
+# (singular) is accepted as a back-compat fallback if `LLM_MODELS` isn't
+# set; if neither is set, this is `[]` and `llm.py` raises `ModelConfigError`
+# ("Set LLM_MODELS in .env...") the first time live mode needs a model,
+# rather than ever silently using a model nobody configured.
+LLM_MODELS = [
+    m.strip()
+    for m in (os.getenv("LLM_MODELS") or os.getenv("LLM_MODEL") or "").split(",")
+    if m.strip()
+]
 
 # "DEBUG" keeps full tracebacks on quiet, expected LLM/API failures (every
 # node logs those as a one-line `logger.warning(..., exc_info=DEBUG_LOGS)`

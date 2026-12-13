@@ -18,7 +18,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.config import get_config, get_store
 
 from .. import config
-from ..llm import QuotaExhaustedError, structured
+from ..llm import ModelConfigError, QuotaExhaustedError, structured
 from ..prompts import INTAKE_SYSTEM_PROMPT
 from ..state import AgentState, HiringRequest
 
@@ -74,8 +74,8 @@ def intake(state: AgentState) -> dict:
             request = llm.invoke(
                 [SystemMessage(content=INTAKE_SYSTEM_PROMPT), HumanMessage(content=raw_input)]
             )
-        except QuotaExhaustedError:
-            raise  # every model in the chain is quota-exhausted; let cli.py/app.py handle it
+        except (QuotaExhaustedError, ModelConfigError):
+            raise  # unrecoverable this run (quota/config); let cli.py/app.py handle it
         except Exception as exc:
             # Never raise out of a node for an external-call failure (docs/DESIGN.md §7). One
             # quiet line, not a traceback, unless LOG_LEVEL=DEBUG.

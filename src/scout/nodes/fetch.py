@@ -59,7 +59,7 @@ from ..config import (
     RESULTS_PER_PAGE,
     SCOUT_MODE,
 )
-from ..llm import TOOL_SCRIPT, QuotaExhaustedError, bind_tools_with_fallback
+from ..llm import TOOL_SCRIPT, ModelConfigError, QuotaExhaustedError, bind_tools_with_fallback
 from ..normalise import dedupe_postings
 from ..state import AgentState, SearchPlan
 from ..tools import get_cached_errors, get_cached_postings, search_jobs
@@ -191,7 +191,7 @@ def agent(state: AgentState, config) -> dict:
         ai_message = bound.invoke(
             [system_message, HumanMessage(content="Search for postings per the plan above."), *history]
         )
-    except QuotaExhaustedError:
+    except (QuotaExhaustedError, ModelConfigError):
         raise  # let this propagate all the way up to cli.py/app.py, never swallowed
     except Exception as exc:
         logger.warning("agent: tool-calling call failed (%s); stopping this search pass", exc, exc_info=DEBUG_LOGS)
