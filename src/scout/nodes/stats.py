@@ -83,6 +83,15 @@ def compute_stats(state: AgentState) -> dict:
     disclosed = [p for p in postings if is_salary_disclosed(p)]
     salary_disclosed_pct = round(100 * len(disclosed) / n, 1) if n else 0.0
 
+    predicted_n = sum(
+        1 for p in postings if p.salary_is_predicted and (p.salary_min is not None or p.salary_max is not None)
+    )
+    if predicted_n:
+        assumptions.append(
+            f"Excluded {predicted_n} source-predicted salary figure(s) (not employer-disclosed) from "
+            "all salary stats."
+        )
+
     annual_values, salary_notes = compute_salary_series(postings, currency)
     assumptions.extend(salary_notes)
     salary_n = len(annual_values)

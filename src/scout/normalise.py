@@ -241,6 +241,30 @@ SKILL_ALIASES: dict[str, str] = {
 
 _WHITESPACE_RE = re.compile(r"\s+")
 
+# Longest-first so a multi-word alias (e.g. "power bi") matches before a
+# hypothetical shorter substring would, and so a shorter alias doesn't shadow
+# a longer one that contains it.
+_SKILL_KEYWORDS = sorted(set(SKILL_ALIASES.keys()), key=len, reverse=True)
+_SKILL_KEYWORD_PATTERNS = [(kw, re.compile(rf"\b{re.escape(kw)}\b")) for kw in _SKILL_KEYWORDS]
+
+
+def extract_keyword_skills(text: str) -> list[str]:
+    """Deterministic keyword pass over `text` using every known `SKILL_ALIASES`
+    key, run as a safety net merged alongside the skills LLM's own extraction
+    (`nodes/analyse.py:analyse_batch`) so a well-known tool is never missed
+    just because a short/truncated description snippet gave the model too
+    little to work with. Returns raw alias keys (not yet canonicalised);
+    callers run them through `canonical_skill` like any LLM-extracted skill.
+    """
+    text_low = text.lower()
+    found: list[str] = []
+    for kw, pattern in _SKILL_KEYWORD_PATTERNS:
+        if kw in found:
+            continue
+        if pattern.search(text_low):
+            found.append(kw)
+    return found
+
 
 def canonical_skill(raw: str) -> str:
     """Map one raw skill string (as the skills LLM extracted it) to a single

@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
+from .render import format_money
 from .state import HiringRequest, MarketStats, SkillCount
 
 # ---------------------------------------------------------------------------
@@ -103,15 +104,20 @@ estimate, round differently, or recompute a number yourself - if a figure isn't 
 you cannot state it.
 2. Every insight's `text` must explicitly cite the posting count (n) it is based on (e.g. \
 "...across 42 postings" or "...(n=42)").
-3. `recommendations.salary_band` must be exactly "{p25}-{p75} {currency}" using stats.salary_p25/ \
-stats.salary_p75/stats.currency if stats.salary_median is not null; otherwise it must be the \
-literal string "insufficient data to report a salary band".
-4. `outlook.reason` must cite at least one concrete number from the OUTLOOK SIGNALS block.
-5. `summary` must be exactly 2-3 sentences, using only STATS/SKILLS numbers.
-6. Produce between 4 and 7 `insights`, and cover all three dimensions at least once each: \
+3. Whenever you mention a salary figure anywhere (an insight's `text`, `summary`, or \
+`recommendations.salary_band`), use the pre-formatted money string given in the evidence \
+EXACTLY as written - `stats.salary_median_formatted`, `stats.salary_p25_formatted`, \
+`stats.salary_p75_formatted`, or the top-level `salary_band_formatted` for the salary band \
+itself. Never print a raw number like "1525000.0" or reformat/recompute it yourself.
+4. `recommendations.salary_band` must be exactly the top-level `salary_band_formatted` string \
+given in the evidence, copied verbatim (it is already either "{p25}-{p75}" in the right \
+currency formatting, or the literal string "insufficient data to report a salary band").
+5. `outlook.reason` must cite at least one concrete number from the OUTLOOK SIGNALS block.
+6. `summary` must be exactly 2-3 sentences, using only STATS/SKILLS numbers.
+7. Produce between 4 and 7 `insights`, and cover all three dimensions at least once each: \
 "demand" (how many jobs, how recent, employer concentration), "compensation" (pay numbers or \
 why there aren't any), and "skills" (top requested skills/tools).
-7. Do not mention these rules or your own reasoning process in the output - write only the \
+8. Do not mention these rules or your own reasoning process in the output - write only the \
 brief content itself.
 """
 
@@ -137,28 +143,66 @@ JSON below, not be invented or recomputed.
 # not generating it. See `nodes/brief.py:_outlook_signals` for the exact
 # numbers this rubric is applied to.
 OUTLOOK_RUBRIC = """\
-OUTLOOK RUBRIC (use the OUTLOOK SIGNALS numbers below to pick exactly one level):
+OUTLOOK RUBRIC (use the OUTLOOK SIGNALS numbers below to pick exactly one level, based ONLY on \
+demand signals - and pay level/spread when there's enough of it - never on how MANY postings \
+disclosed pay):
 - "Favourable" (good market for the hiring manager - lots of active candidates/postings \
-suggest an easy fill): n_relevant is high (>=30), pct_last_7d is reasonably high (>=15), and \
-employer concentration (top-5 share) is LOW (<50%) - i.e. a broad, active, non-monopolised market.
+suggest an easy fill): n_relevant is high (>=30), pct_last_7d is reasonably high (>=15), employer \
+concentration (top-5 share) is LOW (<50%) - i.e. a broad, active, non-monopolised market - AND, \
+whenever salary_n >= 5, disclosed pay isn't wildly inconsistent (salary_spread_ratio, P75/P25, \
+below 2.5).
 - "Hard to fill": n_relevant is low (<10), OR employer concentration (top-5 share) is very HIGH \
 (>=70%, i.e. a handful of employers dominate all the postings, suggesting a narrow/niche market), \
-OR salary_disclosed_pct is very low (<10%, suggesting opacity/a non-standard market).
+OR - whenever salary_n >= 5 - disclosed pay is wildly inconsistent across postings \
+(salary_spread_ratio >= 2.5, suggesting no settled market rate for the role).
 - "Competitive": anything in between - a real but moderately contested market.
+IMPORTANT: salary_disclosed_pct (how many postings disclosed pay at all) must NEVER decide this \
+level - it only affects how confident the compensation insight is, never whether the market \
+itself looks easy or hard to fill.
 Always cite the specific number(s) that drove your choice in `outlook.reason`.
+"""
+
+# ---------------------------------------------------------------------------
+# analyse_batch (nodes/analyse.py)
+# ---------------------------------------------------------------------------
+
+SKILL_BATCH_SYSTEM_PROMPT = """\
+You extract concrete, nameable skills/tools/technologies from job postings.
+
+For each posting below, read its title and description and list every concrete skill it \
+mentions - specific tools, languages, platforms, certifications, or clearly-named competencies \
+(e.g. "SQL", "Excel", "Python", "Power BI", "Tableau", "AWS", "statistics", "communication").
+
+Rules:
+- Only extract something that is actually named in the text. Never invent a skill the posting \
+doesn't mention.
+- Do not invent vague, abstract concepts that aren't literally named as a skill (e.g. don't \
+write "data quality" or "business acumen" unless that exact phrase - or a clear synonym - \
+appears in the text).
+- A short, generic soft skill (e.g. "communication", "teamwork") is fine to extract ONLY if it \
+is explicitly named in the text, not inferred from the job's general nature.
+- If a posting mentions nothing concrete, return an empty skills list for it rather than \
+guessing.
 """
 
 
 def _stats_to_evidence_dict(stats: Optional[MarketStats]) -> dict:
     """Compact, numbers-only dict view of `MarketStats` for the prompt. Kept
     as a plain dict (not `stats.model_dump()`) so the JSON key order/shape is
-    stable and minimal regardless of future schema additions."""
+    stable and minimal regardless of future schema additions.
+
+    `salary_*_formatted` strings are added alongside the raw numbers so the
+    LLM never has to format a salary itself (and so it never prints a raw
+    float like "1525000.0") - it only ever copies these verbatim
+    (BRIEF_SYSTEM_PROMPT rule 3)."""
     if stats is None:
         return {
             "n_relevant": 0, "pct_last_7d": 0.0, "pct_last_30d": 0.0, "top_employers": [],
             "salary_n": 0, "salary_disclosed_pct": 0.0, "salary_median": None,
             "salary_p25": None, "salary_p75": None, "currency": None, "period": "annual",
+            "salary_median_formatted": None, "salary_p25_formatted": None, "salary_p75_formatted": None,
         }
+    currency = stats.currency
     return {
         "n_relevant": stats.n_relevant,
         "pct_last_7d": stats.pct_last_7d,
@@ -169,8 +213,11 @@ def _stats_to_evidence_dict(stats: Optional[MarketStats]) -> dict:
         "salary_median": stats.salary_median,
         "salary_p25": stats.salary_p25,
         "salary_p75": stats.salary_p75,
-        "currency": stats.currency,
+        "currency": currency,
         "period": stats.period,
+        "salary_median_formatted": format_money(stats.salary_median, currency) if stats.salary_median is not None else None,
+        "salary_p25_formatted": format_money(stats.salary_p25, currency) if stats.salary_p25 is not None else None,
+        "salary_p75_formatted": format_money(stats.salary_p75, currency) if stats.salary_p75 is not None else None,
     }
 
 
@@ -188,12 +235,19 @@ def build_brief_evidence(
     plus the STATS/SKILLS/OUTLOOK SIGNALS JSON. Everything the LLM is allowed
     to say a number about is in this one block (docs/DESIGN.md's "the brief prompt
     may use ONLY numbers from MarketStats")."""
+    stats_evidence = _stats_to_evidence_dict(stats)
+    salary_band_formatted = (
+        f"{stats_evidence['salary_p25_formatted']} - {stats_evidence['salary_p75_formatted']}"
+        if stats_evidence["salary_median_formatted"] is not None
+        else "insufficient data to report a salary band"
+    )
     payload = {
         "role": request.role,
         "location": request.location,
-        "stats": _stats_to_evidence_dict(stats),
+        "stats": stats_evidence,
         "skills": _skills_to_evidence_list(skills),
         "outlook_signals": outlook_signals,
+        "salary_band_formatted": salary_band_formatted,
     }
     return (
         OUTLOOK_RUBRIC

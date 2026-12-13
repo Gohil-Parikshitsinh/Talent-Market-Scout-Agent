@@ -8,6 +8,7 @@ computed or re-derived here, only printed.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Optional
 
 from .schemas import MarketBrief
 
@@ -16,6 +17,31 @@ _OUTLOOK_BADGES = {
     "Competitive": "\U0001F7E1 Competitive",   # yellow circle
     "Hard to fill": "\U0001F534 Hard to fill",  # red circle
 }
+
+# Symbol shown before a non-INR amount (docs/DESIGN.md's "no invented numbers" rule
+# doesn't apply to display formatting — this is purely cosmetic, never a
+# conversion). Falls back to the bare currency code when one isn't listed.
+_CURRENCY_SYMBOLS = {
+    "USD": "$", "CAD": "$", "AUD": "$", "SGD": "$", "NZD": "$",
+    "GBP": "£", "EUR": "€",
+}
+
+
+def format_money(value: float, currency: Optional[str]) -> str:
+    """One annual salary figure, formatted the way a hiring manager actually
+    reads it: INR as lakhs-per-annum ("₹15.25 LPA" — India's conventional
+    way to quote salary, since a bare rupee figure like "1525000" is hard to
+    parse at a glance), every other currency as a symbol plus a
+    thousands-separated whole number ("$85,000") — no decimals, since a
+    hiring brief doesn't need cent-level precision. Always used instead of
+    printing a raw float, so nothing downstream (brief prose, the Markdown
+    table, the salary band) ever shows something like "1525000.0".
+    """
+    currency = (currency or "USD").upper()
+    if currency == "INR":
+        return f"₹{value / 100_000:.2f} LPA"
+    symbol = _CURRENCY_SYMBOLS.get(currency, f"{currency} ")
+    return f"{symbol}{value:,.0f}"
 
 
 def _escape_cell(text: str) -> str:

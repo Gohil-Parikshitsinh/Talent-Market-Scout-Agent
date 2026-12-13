@@ -7,10 +7,25 @@ intentionally minimal — test suite (Phase 5) builds further fixtures on top of
 it (e.g. loading tests/fixtures/adzuna/*.json, scripting TOOL_SCRIPT).
 """
 
+import os
+
 import httpx
 import pytest
 
-from src.scout import config as scout_config
+# Set *before* `config` (or anything that imports it) is ever imported, so
+# `config.py`'s own module-level `SCOUT_MODE = os.getenv("SCOUT_MODE", "mock")`
+# reads "mock" on its first (and only - modules are cached) import this test
+# session, regardless of what a developer's local `.env` has left set for a
+# manual live-testing session. `load_dotenv()` never overrides an
+# already-set env var (its default `override=False`), so this wins even
+# though `.env` is loaded after this line runs. This also means every other
+# module's own `from ..config import SCOUT_MODE`-style copy (e.g.
+# `nodes/fetch.py`) is correct from the start, not just `config.SCOUT_MODE`
+# itself - something a fixture-time monkeypatch alone couldn't fix, since
+# those copies are bound once at import time, not looked up dynamically.
+os.environ["SCOUT_MODE"] = "mock"
+
+from src.scout import config as scout_config  # noqa: E402  (must follow the env override above)
 
 
 class BlockedNetworkError(RuntimeError):
@@ -40,13 +55,12 @@ def block_network(monkeypatch):
     monkeypatch.setattr(httpx.AsyncClient, "send", _blocked_async_send)
 
 
-@pytest.fixture(autouse=True, scope="session")
-def require_mock_mode():
-    """Hard stop if the test session isn't running in mock mode at all —
-    config.SCOUT_MODE is read once at import time, so this can't be fixed by
-    monkeypatching the environment mid-test; it must be mock before pytest
-    even starts (it is, by default: docs/DESIGN.md §11)."""
-    assert scout_config.SCOUT_MODE == "mock", (
-        "Tests must run with SCOUT_MODE=mock (the default). Refusing to run "
-        f"with SCOUT_MODE={scout_config.SCOUT_MODE!r}."
-    )
+@pytest.fixture(autouse=True)
+def force_mock_mode(monkeypatch):
+    """Force SCOUT_MODE=mock for every test, no matter what — belt-and-braces
+    on top of the module-level `os.environ` override above, so a test can
+    never accidentally observe/reach "live" mode even if some future code
+    path re-reads the env var or `config.SCOUT_MODE` dynamically. docs/DESIGN.md
+    §11: tests must never be able to exercise the real Gemini/Adzuna path."""
+    monkeypatch.setenv("SCOUT_MODE", "mock")
+    monkeypatch.setattr(scout_config, "SCOUT_MODE", "mock")

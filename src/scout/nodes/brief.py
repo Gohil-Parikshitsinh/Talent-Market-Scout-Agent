@@ -24,6 +24,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from ..llm import structured
 from ..prompts import BRIEF_RETRY_SUFFIX, BRIEF_SYSTEM_PROMPT, build_brief_evidence
+from ..render import format_money
 from ..schemas import Insight, MarketBrief, Outlook, Recommendations, RunNotes, confidence_for
 from ..state import AgentState, MarketStats, SkillCount
 
@@ -37,6 +38,15 @@ logger = logging.getLogger(__name__)
 _STRUCTURAL_LABEL_NUMBERS = {7.0, 25.0, 30.0, 50.0, 75.0, 100.0}
 
 _NUMBER_RE = re.compile(r"-?\d[\d,]*\.?\d*")
+
+# format_money's INR form ("₹15.25 LPA") prints lakhs, not the underlying annual
+# rupee figure MarketStats actually holds - so a number found inside "<n> LPA"
+# must be scaled back up (x100,000) before comparing against `valid`, and
+# checked with a wider tolerance: LPA is rounded to 2 decimal places, which is
+# only precise to the nearest ~1,000 rupees.
+_LPA_RE = re.compile(r"(-?\d+\.?\d*)\s*LPA")
+_LPA_TOLERANCE = 1000.0
+_DEFAULT_TOLERANCE = 1.0
 
 
 # ---------------------------------------------------------------------------
@@ -54,11 +64,16 @@ def _outlook_signals(stats: Optional[MarketStats]) -> dict:
       market => harder to fill (candidates and roles are concentrated).
     - salary_spread_ratio: P75/P25, a simple dispersion signal; None when
       salary stats are withheld (too little disclosure to say anything).
+      Only used to influence the outlook once `salary_n >= 5` - too few
+      disclosed figures make the spread noise, not signal.
+    - salary_disclosed_pct: informational only here (how MANY postings
+      disclosed pay) - this must never decide the outlook level itself (see
+      OUTLOOK_RUBRIC); it only ever affects compensation *confidence*.
     """
     if stats is None or stats.n_relevant == 0:
         return {
             "n_relevant": 0, "pct_last_7d": 0.0, "employer_concentration_pct": 0.0,
-            "salary_spread_ratio": None, "salary_disclosed_pct": 0.0,
+            "salary_n": 0, "salary_spread_ratio": None, "salary_disclosed_pct": 0.0,
         }
     top5 = sum(e.count for e in stats.top_employers)
     concentration = round(100 * top5 / stats.n_relevant, 1) if stats.n_relevant else 0.0
@@ -69,6 +84,7 @@ def _outlook_signals(stats: Optional[MarketStats]) -> dict:
         "n_relevant": stats.n_relevant,
         "pct_last_7d": stats.pct_last_7d,
         "employer_concentration_pct": concentration,
+        "salary_n": stats.salary_n,
         "salary_spread_ratio": spread,
         "salary_disclosed_pct": stats.salary_disclosed_pct,
     }
@@ -159,21 +175,41 @@ def _closest_distance(n: float, valid: set[float]) -> float:
 
 def _validate_insights(insights: list[Insight], valid: set[float]) -> Optional[str]:
     """Returns None if every number in every insight's text traces back to
-    `valid` (within +/-1, for rounding - docs/DESIGN.md agent-file's own
-    tolerance), else a human-readable error describing the first offender
-    (fed back into the one allowed retry)."""
+    `valid` (within a small tolerance, for rounding - docs/DESIGN.md agent-file's
+    own allowance), else a human-readable error describing the first offender
+    (fed back into the one allowed retry).
+
+    format_money's pre-formatted money strings must pass too: an "<n> LPA"
+    figure is scaled back to its underlying annual rupee value before
+    checking (with a wider tolerance, since LPA display rounds to 2 decimal
+    places); a plain "$85,000"-style figure already matches the existing
+    comma-stripping number regex, so it needs no special handling.
+    """
     for insight in insights:
-        for raw in _NUMBER_RE.findall(insight.text):
-            cleaned = raw.replace(",", "")
+        text = insight.text
+        lpa_spans: list[tuple[int, int]] = []
+        for m in _LPA_RE.finditer(text):
+            lpa_spans.append(m.span())
+            n = float(m.group(1)) * 100_000
+            if _closest_distance(n, valid) > _LPA_TOLERANCE:
+                return (
+                    f"Insight ({insight.dimension}) text {insight.text!r} contains the money figure "
+                    f"{m.group(0)!r}, which does not match (within +/-{_LPA_TOLERANCE:g}) any number "
+                    "in the STATS/SKILLS/OUTLOOK SIGNALS JSON you were given."
+                )
+        for m in _NUMBER_RE.finditer(text):
+            if any(start <= m.start() < end for start, end in lpa_spans):
+                continue  # already checked above as part of an "<n> LPA" figure
+            cleaned = m.group().replace(",", "")
             try:
                 n = float(cleaned)
             except ValueError:
                 continue
-            if _closest_distance(n, valid) > 1.0:
+            if _closest_distance(n, valid) > _DEFAULT_TOLERANCE:
                 return (
                     f"Insight ({insight.dimension}) text {insight.text!r} contains the number "
-                    f"{raw!r}, which does not match (within +/-1) any number in the STATS/SKILLS/"
-                    "OUTLOOK SIGNALS JSON you were given."
+                    f"{m.group()!r}, which does not match (within +/-{_DEFAULT_TOLERANCE:g}) any "
+                    "number in the STATS/SKILLS/OUTLOOK SIGNALS JSON you were given."
                 )
     return None
 
@@ -185,29 +221,53 @@ def _validate_insights(insights: list[Insight], valid: set[float]) -> Optional[s
 
 def _salary_band(stats: Optional[MarketStats]) -> str:
     if stats is not None and stats.salary_median is not None:
-        return f"{stats.salary_p25:g}-{stats.salary_p75:g} {stats.currency}"
+        # " - " (spaced) rather than a bare hyphen: format_money's INR form
+        # already ends in " LPA", so a bare "-" would run two formatted
+        # figures together unreadably (e.g. "7.00 LPA-8.63 LPA").
+        return f"{format_money(stats.salary_p25, stats.currency)} - {format_money(stats.salary_p75, stats.currency)}"
     return "insufficient data to report a salary band"
+
+
+# A spread (P75/P25) at or above this, with enough disclosed pay to trust it
+# (salary_n >= 5), means compensation varies wildly across postings - no
+# settled market rate - which is itself a sign the role is hard to fill
+# predictably. Chosen to be clearly beyond ordinary seniority-mix variation
+# (a ratio under 2 is normal) without being so high it never fires.
+_WIDE_SALARY_SPREAD = 2.5
 
 
 def _template_outlook(signals: dict) -> Outlook:
     """Same rubric as `prompts.OUTLOOK_RUBRIC`, applied directly in Python.
     Kept in sync by hand (two code paths, one rubric) since the fallback path
     has no LLM to read the prompt at all; documented here specifically so a
-    future change to the rubric text is a reminder to update this too."""
+    future change to the rubric text is a reminder to update this too.
+
+    Decided ONLY from demand signals (volume/recency/concentration) and, once
+    there's enough disclosed pay to trust it (salary_n >= 5), the pay spread.
+    `salary_disclosed_pct` (how MANY postings disclosed pay) never decides
+    this - it only affects the compensation insight's confidence elsewhere.
+    """
     n_relevant = signals["n_relevant"]
     pct_7d = signals["pct_last_7d"]
     concentration = signals["employer_concentration_pct"]
-    disclosed_pct = signals["salary_disclosed_pct"]
-    if n_relevant >= 30 and pct_7d >= 15 and concentration < 50:
+    salary_n = signals.get("salary_n", 0)
+    spread = signals.get("salary_spread_ratio")
+    wide_spread = salary_n >= 5 and spread is not None and spread >= _WIDE_SALARY_SPREAD
+
+    if n_relevant < 10 or concentration >= 70:
+        level = "Hard to fill"
+    elif n_relevant >= 30 and pct_7d >= 15 and concentration < 50 and not wide_spread:
         level = "Favourable"
-    elif n_relevant < 10 or concentration >= 70 or disclosed_pct < 10:
+    elif wide_spread:
         level = "Hard to fill"
     else:
         level = "Competitive"
-    reason = (
-        f"{n_relevant} relevant postings, {pct_7d}% from the last 7 days, top-5 employers hold "
-        f"{concentration}% of postings, and {disclosed_pct}% disclose pay."
-    )
+
+    reason = f"{n_relevant} relevant postings, {pct_7d}% from the last 7 days, top-5 employers hold {concentration}% of postings"
+    if wide_spread:
+        reason += f", and disclosed pay spread (P75/P25) is {spread}x - no settled market rate."
+    else:
+        reason += "."
     return Outlook(level=level, reason=reason)
 
 
@@ -253,8 +313,9 @@ def _template_brief(
             Insight(
                 dimension="compensation",
                 text=(
-                    f"Disclosed salaries have a median of {stats.salary_median:g} {stats.currency} "
-                    f"(P25-P75: {stats.salary_p25:g}-{stats.salary_p75:g}), based on {stats.salary_n} "
+                    f"Disclosed salaries have a median of {format_money(stats.salary_median, stats.currency)} "
+                    f"(P25-P75: {format_money(stats.salary_p25, stats.currency)}-"
+                    f"{format_money(stats.salary_p75, stats.currency)}), based on {stats.salary_n} "
                     f"of {n_relevant} postings that disclosed pay (n={stats.salary_n})."
                 ),
                 confidence=confidence_for(stats.salary_n),
@@ -308,7 +369,7 @@ def _template_brief(
         f"{n_relevant} relevant postings were analysed for this role, with {pct_7d}% posted in "
         f"the last 7 days. "
         + (
-            f"Disclosed pay has a median of {stats.salary_median:g} {stats.currency}."
+            f"Disclosed pay has a median of {format_money(stats.salary_median, stats.currency)}."
             if stats and stats.salary_median is not None
             else "Too few postings disclosed pay to report a salary band."
         )

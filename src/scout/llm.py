@@ -226,17 +226,16 @@ def _fill_clarity_check(raw_text: str) -> dict:
 def _fill_skill_batch(raw_text: str) -> dict:
     """analyse_batch()'s heuristic: a real Gemini call would read each
     posting's title+description and extract skill mentions; offline we
-    pattern-match a fixed keyword list against the same compact prompt text
-    `nodes/analyse.py` builds (one "id=... | title=... | description=..."
-    line per posting), so the mock pipeline exercises realistic-looking,
-    deterministic skill extraction instead of always returning an empty
-    batch (docs/DESIGN.md §11 / this file's module docstring: later phases may
-    add their own `_SPECIAL_FILLERS` entry for more useful mock output)."""
-    from .normalise import SKILL_ALIASES
+    pattern-match the same deterministic keyword list (`normalise.
+    extract_keyword_skills`, shared with analyse_batch's own merge-in safety
+    net) against the compact prompt text `nodes/analyse.py` builds (one
+    "id=... | title=... | description=..." line per posting), so the mock
+    pipeline exercises realistic-looking, deterministic skill extraction
+    instead of always returning an empty batch (docs/DESIGN.md §11 / this
+    file's module docstring: later phases may add their own
+    `_SPECIAL_FILLERS` entry for more useful mock output)."""
+    from .normalise import extract_keyword_skills
 
-    # Longest-first so e.g. "power bi" matches before a hypothetical shorter
-    # substring would, and so multi-word aliases aren't shadowed by a prefix.
-    keywords = sorted(set(SKILL_ALIASES.keys()), key=len, reverse=True)
     line_re = re.compile(r"id=(\S+)\s*\|\s*title=(.*?)\s*\|\s*description=(.*)")
 
     items = []
@@ -245,13 +244,7 @@ def _fill_skill_batch(raw_text: str) -> dict:
         if not m:
             continue
         posting_id, title, description = m.groups()
-        text_low = f"{title} {description}".lower()
-        found: list[str] = []
-        for kw in keywords:
-            if kw in found:
-                continue
-            if re.search(rf"\b{re.escape(kw)}\b", text_low):
-                found.append(kw)
+        found = extract_keyword_skills(f"{title} {description}")
         items.append({"posting_id": posting_id, "skills": found})
     return {"items": items}
 
@@ -312,12 +305,13 @@ def _fill_market_brief(raw_text: str) -> dict:
     signals = payload.get("outlook_signals", {}) or {}
     role = payload.get("role", "") or ""
     location = payload.get("location", "") or ""
+    salary_band_formatted = payload.get("salary_band_formatted") or "insufficient data to report a salary band"
 
     n_relevant = stats.get("n_relevant", 0) or 0
     pct_7d = stats.get("pct_last_7d", 0.0) or 0.0
     salary_n = stats.get("salary_n", 0) or 0
     salary_median = stats.get("salary_median")
-    currency = stats.get("currency")
+    salary_median_formatted = stats.get("salary_median_formatted")
 
     insights = [
         {
@@ -329,7 +323,7 @@ def _fill_market_brief(raw_text: str) -> dict:
         {
             "dimension": "compensation",
             "text": (
-                f"Disclosed salaries have a median of {salary_median} {currency}, based on "
+                f"Disclosed salaries have a median of {salary_median_formatted}, based on "
                 f"{salary_n} postings (n={salary_n})."
                 if salary_median is not None
                 else f"Only {salary_n} posting(s) disclosed pay, too few to report a salary band (n={salary_n})."
@@ -357,16 +351,17 @@ def _fill_market_brief(raw_text: str) -> dict:
             }
         )
 
-    salary_band = (
-        f"{stats.get('salary_p25')}-{stats.get('salary_p75')} {currency}"
-        if salary_median is not None
-        else "insufficient data to report a salary band"
-    )
+    # Same rubric as prompts.OUTLOOK_RUBRIC / nodes/brief.py's _template_outlook:
+    # demand signals only, plus pay spread once salary_n >= 5 - never decided
+    # by salary_disclosed_pct (how MANY postings disclosed pay).
     top5_share = signals.get("employer_concentration_pct", 0) or 0
-    disclosed_pct = stats.get("salary_disclosed_pct", 0) or 0
-    if n_relevant >= 30 and pct_7d >= 15 and top5_share < 50:
+    spread = signals.get("salary_spread_ratio")
+    wide_spread = salary_n >= 5 and spread is not None and spread >= 2.5
+    if n_relevant < 10 or top5_share >= 70:
+        level = "Hard to fill"
+    elif n_relevant >= 30 and pct_7d >= 15 and top5_share < 50 and not wide_spread:
         level = "Favourable"
-    elif n_relevant < 10 or top5_share >= 70 or disclosed_pct < 10:
+    elif wide_spread:
         level = "Hard to fill"
     else:
         level = "Competitive"
@@ -381,7 +376,7 @@ def _fill_market_brief(raw_text: str) -> dict:
         "insights": insights,
         "recommendations": {
             "job_title": role,
-            "salary_band": salary_band,
+            "salary_band": salary_band_formatted,
             "top_skills": [s.get("name") for s in skills[:5]],
         },
         "outlook": {
