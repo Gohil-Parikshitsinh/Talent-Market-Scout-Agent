@@ -1,0 +1,12 @@
+# Streamlit's own native theme (buttons, focus rings, sliders, etc.) - set
+# here rather than only via injected CSS, since some native widget states
+# (focus outline, `type="primary"` buttons) are drawn from this theme before
+# app.py's own CSS ever runs, and default to a red/pink that clashes with the
+# app's orange accent otherwise.
+[theme]
+base = "light"
+primaryColor = "#FF6A13"
+backgroundColor = "#F3EFE4"
+secondaryBackgroundColor = "#FAF8F2"
+textColor = "#1E1E1C"
+font = "monospace"
