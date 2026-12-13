@@ -415,6 +415,24 @@ def _inject_css() -> None:
             background: transparent !important; border: none !important;
             box-shadow: none !important; font-size: 13px !important;
         }}
+        /* Explicit colours on the actual <textarea>, never left to the
+        ambient Streamlit Cloud viewer theme (light/dark OS setting) -
+        a deployed run was seen with dark-on-dark text and a red focus ring,
+        meaning .streamlit/config.toml's base="light" wasn't being honoured
+        by the viewer. These never depend on it either way. */
+        [data-testid="stChatInput"] textarea {{
+            color: {_INK} !important;
+            background: #FFFFFF !important;
+            caret-color: {_ACCENT};
+        }}
+        [data-testid="stChatInput"] textarea::placeholder {{
+            color: {_MUTED} !important;
+            opacity: 1 !important;
+        }}
+        [data-testid="stChatInput"]:focus-within {{
+            border-color: {_ACCENT} !important;
+            box-shadow: 0 0 0 1px {_ACCENT} !important;
+        }}
         [data-testid="stChatInputSubmitButton"] {{
             background: {_ACCENT} !important; border-radius: 10px !important;
             width: 36px !important; height: 36px !important;
@@ -430,6 +448,22 @@ def _inject_css() -> None:
         [data-testid="stForm"] button[kind="primaryFormSubmit"],
         [data-testid="stForm"] button[kind="primary"] {{
             background: {_ACCENT} !important; border-color: {_ACCENT} !important;
+        }}
+        /* Same explicit-colour treatment as the chat input, for any
+        st.text_input (the clarify form's questions included) - never left to
+        the ambient viewer theme either. */
+        [data-testid="stTextInput"] input {{
+            color: {_INK} !important;
+            background: #FFFFFF !important;
+            caret-color: {_ACCENT};
+        }}
+        [data-testid="stTextInput"] input::placeholder {{
+            color: {_MUTED} !important;
+            opacity: 1 !important;
+        }}
+        [data-testid="stTextInput"] input:focus {{
+            border-color: {_ACCENT} !important;
+            box-shadow: 0 0 0 1px {_ACCENT} !important;
         }}
 
         div[data-testid="stVerticalBlockBorderWrapper"] {{

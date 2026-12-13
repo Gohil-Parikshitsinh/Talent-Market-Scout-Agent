@@ -7,6 +7,6 @@
 base = "light"
 primaryColor = "#FF6A13"
 backgroundColor = "#F3EFE4"
-secondaryBackgroundColor = "#FAF8F2"
+secondaryBackgroundColor = "#FFFFFF"
 textColor = "#1E1E1C"
 font = "monospace"
