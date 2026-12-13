@@ -1,0 +1,44 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+graph TD;
+	__start__([<p>__start__</p>]):::first
+	intake(intake)
+	assess_clarity(assess_clarity)
+	clarify(clarify)
+	apply_clarify_default(apply_clarify_default)
+	plan_search(plan_search)
+	agent(agent)
+	tools(tools<hr/><small><em>__tools = search_jobs</em></small>)
+	collect_and_dedupe(collect_and_dedupe)
+	broaden_plan(broaden_plan)
+	compute_stats(compute_stats)
+	analyse_batch(analyse_batch)
+	merge_analysis(merge_analysis)
+	write_brief(write_brief)
+	render(render)
+	__end__([<p>__end__</p>]):::last
+	__start__ --> intake;
+	agent -.-> collect_and_dedupe;
+	agent -.-> tools;
+	analyse_batch --> merge_analysis;
+	apply_clarify_default --> plan_search;
+	assess_clarity -.-> apply_clarify_default;
+	assess_clarity -.-> clarify;
+	assess_clarity -.-> plan_search;
+	broaden_plan --> agent;
+	clarify --> assess_clarity;
+	collect_and_dedupe -.-> broaden_plan;
+	collect_and_dedupe -.-> compute_stats;
+	compute_stats -.-> analyse_batch;
+	intake --> assess_clarity;
+	merge_analysis --> write_brief;
+	plan_search --> agent;
+	tools --> agent;
+	write_brief --> render;
+	render --> __end__;
+	classDef default fill:#f2f0ff,line-height:1.2
+	classDef first fill-opacity:0
+	classDef last fill:#bfb6fc

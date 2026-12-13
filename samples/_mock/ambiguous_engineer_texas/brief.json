@@ -1,0 +1,65 @@
+{
+  "role": "Software Engineer",
+  "location": "Austin",
+  "summary": "50 relevant postings were found for Software Engineer in Austin, with 0.0% posted in the last 7 days.",
+  "insights": [
+    {
+      "dimension": "demand",
+      "text": "50 relevant postings were found, with 0.0% posted in the last 7 days (n=50).",
+      "confidence": "High",
+      "n_postings": 50
+    },
+    {
+      "dimension": "compensation",
+      "text": "Disclosed salaries have a median of 140600.0 USD, based on 20 postings (n=20).",
+      "confidence": "Medium",
+      "n_postings": 20
+    },
+    {
+      "dimension": "skills",
+      "text": "AWS was mentioned in 10 postings (20.0%) (n=10).",
+      "confidence": "Medium",
+      "n_postings": 10
+    },
+    {
+      "dimension": "skills",
+      "text": "CI/CD was mentioned in 10 postings (20.0%) (n=10).",
+      "confidence": "Medium",
+      "n_postings": 10
+    }
+  ],
+  "recommendations": {
+    "job_title": "Software Engineer",
+    "salary_band": "125750.0-154900.0 USD",
+    "top_skills": [
+      "AWS",
+      "CI/CD",
+      "Docker",
+      "Java",
+      "JavaScript"
+    ]
+  },
+  "outlook": {
+    "level": "Competitive",
+    "reason": "n_relevant=50, top-5 employer share=40.0%."
+  },
+  "run_notes": {
+    "questions_asked": [
+      {
+        "question": "Which specific Engineer discipline/title do you mean (e.g. Software, Civil, Mechanical)?",
+        "answer": "Software Engineer"
+      },
+      {
+        "question": "Which specific city in Texas should we focus on?",
+        "answer": "Austin"
+      }
+    ],
+    "postings_analysed": 50,
+    "fetch_attempts": 1,
+    "assumptions": [
+      "Treated 3 disclosed salary figure(s) under 500 as hourly rates and annualised them (x2080)."
+    ],
+    "errors": []
+  },
+  "generated_at": "2026-12-12T18:04:20.013935+00:00"
+}

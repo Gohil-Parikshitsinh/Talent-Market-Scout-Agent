@@ -1,0 +1,5 @@
+
+--- Request understood ---
+role='Data Analyst' location='Bangalore' country='in' seniority=None work_mode=None currency='INR'
+
+Saved run to runs/20261212-180358

@@ -152,54 +152,67 @@ talent-market-scout/
 ## 6. Phase checklist (update as you go)
 
 ### Phase 0 — Setup
-- [ ] requirements.txt, .gitignore (.env), .env.example, folder skeleton
-- [ ] `scripts/check_keys.py` → one Gemini call + one Adzuna call print OK
+- [x] requirements.txt, .gitignore (.env), .env.example, folder skeleton
+- [ ] `scripts/check_keys.py` → one Gemini call + one Adzuna call print OK — **intentionally not run**
+      during this mock-mode build per §11 (no real keys exist in this environment); human owner runs
+      this once in Phase 7 with real keys.
 
 ### Phase 1 — State + skeleton + HITL  (`graph-architect`)
-- [ ] Pydantic models + AgentState
-- [ ] llm.py with InMemoryRateLimiter + retry
-- [ ] intake, assess_clarity, clarify (interrupt), route_clarity
-- [ ] stub downstream nodes; compile with MemorySaver; cli.py resume loop
+- [x] Pydantic models + AgentState
+- [x] llm.py with InMemoryRateLimiter + retry (live mode) / deterministic mock model (mock mode, default)
+- [x] intake, assess_clarity, clarify (interrupt), route_clarity
+- [x] stub downstream nodes; compile with MemorySaver; cli.py resume loop
 - ✅ "Engineer, Texas" pauses & resumes; "Data Analyst, Bangalore" skips; double-vague → assumption
 
 ### Phase 2 — Search + tool loop + retry  (`tools-engineer`)
-- [ ] Adzuna client with tenacity (429/5xx/timeout), errors returned not raised
-- [ ] `@tool search_jobs`, compact return, full results cached
-- [ ] plan_search, agent ⇄ ToolNode with MAX_TOOL_CALLS guard
-- [ ] collect_and_dedupe (id, then title+company+city), relevance filter
-- [ ] route_volume + broaden_plan (variants → wider location + 60 days)
-- [ ] (optional) approve_plan interrupt
+- [x] Adzuna client with tenacity (429/5xx/timeout), errors returned not raised
+- [x] `@tool search_jobs`, compact return, full results cached
+- [x] plan_search, agent ⇄ ToolNode with MAX_TOOL_CALLS guard
+- [x] collect_and_dedupe (id, then title+company+city), relevance filter
+- [x] route_volume + broaden_plan (variants → wider location + 60 days)
+- [ ] (optional) approve_plan interrupt — skipped, optional and not needed for the core flow
 - ✅ ≥30 postings for clear case; niche role broadens twice and continues; network off ≠ crash
+  (all three verified directly by the main agent, mock mode, see PROGRESS.md)
 
 ### Phase 3 — Analysis  (`analysis-engineer`)
-- [ ] fixture of ~250 messy postings
-- [ ] salary normalisation; compute_stats (no LLM)
-- [ ] fan_out with Send → analyse_batch → merge_analysis; skill aliases; once-per-posting count
-- [ ] unit tests
-- ✅ 250-posting fixture runs without context/rate errors; tests pass
+- [x] fixture of ~250 messy postings
+- [x] salary normalisation; compute_stats (no LLM)
+- [x] fan_out with Send → analyse_batch → merge_analysis; skill aliases; once-per-posting count
+- [x] unit tests
+- ✅ 250-posting fixture runs without context/rate errors; tests pass (30 passed)
 
 ### Phase 4 — Brief  (`brief-writer`)
-- [ ] MarketBrief schemas; confidence computed in code
-- [ ] write_brief via with_structured_output; RunNotes filled from state
-- [ ] number-validation check → retry once → template fallback
-- [ ] render.py → brief.md
-- ✅ both samples produce JSON + MD; all numbers match stats
+- [x] MarketBrief schemas; confidence computed in code
+- [x] write_brief via with_structured_output; RunNotes filled from state
+- [x] number-validation check → retry once → template fallback
+- [x] render.py → brief.md
+- ✅ both samples produce JSON + MD; all numbers match stats (verified directly by main agent)
 
 ### Phase 5 — Robustness  (`qa-tester`)
-- [ ] tests for each edge case + each router
-- ✅ `pytest` green
+- [x] tests for each edge case + each router
+- ✅ `pytest` green (67 passed; bare `pytest` and `python -m pytest` both work via `pytest.ini`)
 
 ### Phase 6 — Extras
-- [ ] Streamlit UI with pause handling
-- [ ] InMemoryStore for currency/country prefs
-- [ ] deploy to Streamlit Community Cloud
-- [ ] export graph diagram (mermaid PNG)
+- [x] Streamlit UI with pause handling (`app.py`)
+- [x] InMemoryStore for currency/country prefs
+- [ ] deploy to Streamlit Community Cloud — **skipped per overnight-run instructions**
+- [x] export graph diagram — **`docs/graph.mmd` (Mermaid text) only**: this environment's network
+      doesn't allow `mermaid.ink` (the PNG renderer LangGraph calls out to) and no local
+      Mermaid/Graphviz renderer is installed; `scripts/export_graph.py` tries the PNG once, falls
+      back immediately. Human owner can run it again with network access or a local renderer to
+      get `docs/graph.png`.
 
 ### Phase 7 — Deliverables  (`qa-tester`, `docs-writer`)
-- [ ] samples/clear_data_analyst_bangalore/
-- [ ] samples/ambiguous_engineer_texas/ (+ questions.md)
-- [ ] README, WRITEUP.md (1 page)
-- [ ] fresh-clone test; no secrets in git history
+- [x] samples/_mock/clear_data_analyst_bangalore/ (mock mode, not real keys — see note below)
+- [x] samples/_mock/ambiguous_engineer_texas/ (+ questions.md)
+- [x] README, WRITEUP.md (1 page)
+- [ ] fresh-clone test; no secrets in git history — **deferred**: real per-key fresh-clone test needs
+      real keys; a no-secrets grep check was done on samples/_mock/ instead (see PROGRESS.md)
+
+Note: per explicit overnight-run instructions, Phase 7's two required samples were produced in
+`SCOUT_MODE=mock` under `samples/_mock/` instead of with real API keys under `samples/`. The human
+owner should run the two real sample requests once they have keys (see PROGRESS.md's final section
+for exact steps) and decide whether to keep, replace, or supplement the mock samples.
 
 ---
 

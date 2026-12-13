@@ -1,0 +1,1306 @@
+{
+  "count": 980,
+  "mean": 118000.0,
+  "results": [
+    {
+      "id": "se-0001",
+      "title": "Software Engineer",
+      "description": "Software Engineer role at Lonestar Software. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-01T14:00:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0001",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": 1,
+      "contract_time": "part_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Lonestar Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0002",
+      "title": "Senior Software Engineer",
+      "description": "Senior Software Engineer role at Capitol Tech. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-02T14:01:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0002",
+      "salary_min": 96000,
+      "salary_max": 141200,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Capitol Tech"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0003",
+      "title": "Software Engineer II",
+      "description": "Software Engineer II role at Riverbend Systems. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-03T14:02:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0003",
+      "salary_min": 97000,
+      "salary_max": 142400,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Riverbend Systems"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0004",
+      "title": "Backend Software Engineer",
+      "description": "Backend Software Engineer role at Bluebonnet Cloud. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-04T14:03:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0004",
+      "salary_min": 98000,
+      "salary_max": 143600,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Bluebonnet Cloud"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0005",
+      "title": "Software Engineer - Platform",
+      "description": "Software Engineer - Platform role at Hill Country Apps. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-05T14:04:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0005",
+      "salary_min": 99000,
+      "salary_max": 144800,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Hill Country Apps"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0006",
+      "title": "Staff Software Engineer",
+      "description": "Staff Software Engineer role at Sixth Street Labs. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-06T14:05:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0006",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Sixth Street Labs"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0007",
+      "title": "Software Engineer",
+      "description": "Software Engineer role at Greenbelt Software. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-07T14:06:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0007",
+      "salary_min": 101000,
+      "salary_max": 147200,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Greenbelt Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0008",
+      "title": "Senior Software Engineer",
+      "description": "Senior Software Engineer role at Pecan Street Tech. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-08T14:07:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0008",
+      "salary_min": 45,
+      "salary_max": 65,
+      "salary_is_predicted": false,
+      "contract_time": "part_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Pecan Street Tech"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0009",
+      "title": "Software Engineer II",
+      "description": "Software Engineer II role at Barton Springs Digital. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-09T14:08:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0009",
+      "salary_min": 103000,
+      "salary_max": 149600,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Barton Springs Digital"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0010",
+      "title": "Backend Software Engineer",
+      "description": "Backend Software Engineer role at Mopac Systems. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-10T14:09:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0010",
+      "salary_min": 104000,
+      "salary_max": 150800,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Mopac Systems"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0011",
+      "title": "Software Engineer - Platform",
+      "description": "Software Engineer - Platform role at Zilker Software Co. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-11T14:10:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0011",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Zilker Software Co"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0012",
+      "title": "Staff Software Engineer",
+      "description": "Staff Software Engineer role at Congress Ave Labs. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-12T14:11:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0012",
+      "salary_min": 106000,
+      "salary_max": 153200,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Congress Ave Labs"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0013",
+      "title": "Software Engineer",
+      "description": "Software Engineer role at Waterloo Park Software. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-13T14:12:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0013",
+      "salary_min": 107000,
+      "salary_max": 154400,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Waterloo Park Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0014",
+      "title": "Senior Software Engineer",
+      "description": "Senior Software Engineer role at Lonestar Software. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-14T14:13:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0014",
+      "salary_min": 108000,
+      "salary_max": 155600,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Lonestar Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0015",
+      "title": "Software Engineer II",
+      "description": "Software Engineer II role at Capitol Tech. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-15T14:14:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0015",
+      "salary_min": 45,
+      "salary_max": 65,
+      "salary_is_predicted": 1,
+      "contract_time": "part_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Capitol Tech"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0016",
+      "title": "Backend Software Engineer",
+      "description": "Backend Software Engineer role at Riverbend Systems. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-16T14:15:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0016",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Riverbend Systems"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0017",
+      "title": "Software Engineer - Platform",
+      "description": "Software Engineer - Platform role at Bluebonnet Cloud. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-17T14:16:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0017",
+      "salary_min": 111000,
+      "salary_max": 159200,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Bluebonnet Cloud"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0018",
+      "title": "Staff Software Engineer",
+      "description": "Staff Software Engineer role at Hill Country Apps. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-18T14:17:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0018",
+      "salary_min": 112000,
+      "salary_max": 160400,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Hill Country Apps"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0019",
+      "title": "Software Engineer",
+      "description": "Software Engineer role at Sixth Street Labs. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-19T14:18:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0019",
+      "salary_min": 113000,
+      "salary_max": 161600,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Sixth Street Labs"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0020",
+      "title": "Senior Software Engineer",
+      "description": "Senior Software Engineer role at Greenbelt Software. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-20T14:19:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0020",
+      "salary_min": 114000,
+      "salary_max": 162800,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Greenbelt Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0021",
+      "title": "Software Engineer II",
+      "description": "Software Engineer II role at Pecan Street Tech. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-21T14:20:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0021",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Pecan Street Tech"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0022",
+      "title": "Backend Software Engineer",
+      "description": "Backend Software Engineer role at Barton Springs Digital. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-22T14:21:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0022",
+      "salary_min": 45,
+      "salary_max": 65,
+      "salary_is_predicted": false,
+      "contract_time": "part_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Barton Springs Digital"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0023",
+      "title": "Software Engineer - Platform",
+      "description": "Software Engineer - Platform role at Mopac Systems. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-23T14:22:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0023",
+      "salary_min": 117000,
+      "salary_max": 166400,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Mopac Systems"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0024",
+      "title": "Staff Software Engineer",
+      "description": "Staff Software Engineer role at Zilker Software Co. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-24T14:23:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0024",
+      "salary_min": 118000,
+      "salary_max": 167600,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Zilker Software Co"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0025",
+      "title": "Software Engineer",
+      "description": "Software Engineer role at Congress Ave Labs. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-25T14:24:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0025",
+      "salary_min": 119000,
+      "salary_max": 168800,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Congress Ave Labs"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0026",
+      "title": "Senior Software Engineer",
+      "description": "Senior Software Engineer role at Waterloo Park Software. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-26T14:25:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0026",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Waterloo Park Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0027",
+      "title": "Software Engineer II",
+      "description": "Software Engineer II role at Lonestar Software. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-27T14:26:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0027",
+      "salary_min": 121000,
+      "salary_max": 171200,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Lonestar Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0028",
+      "title": "Backend Software Engineer",
+      "description": "Backend Software Engineer role at Capitol Tech. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-28T14:27:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0028",
+      "salary_min": 122000,
+      "salary_max": 172400,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Capitol Tech"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0029",
+      "title": "Software Engineer - Platform",
+      "description": "Software Engineer - Platform role at Riverbend Systems. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-01T14:28:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0029",
+      "salary_min": 45,
+      "salary_max": 65,
+      "salary_is_predicted": 1,
+      "contract_time": "part_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Riverbend Systems"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0030",
+      "title": "Staff Software Engineer",
+      "description": "Staff Software Engineer role at Bluebonnet Cloud. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-02T14:29:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0030",
+      "salary_min": 124000,
+      "salary_max": 174800,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Bluebonnet Cloud"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0031",
+      "title": "Software Engineer",
+      "description": "Software Engineer role at Hill Country Apps. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-03T14:30:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0031",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Hill Country Apps"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0032",
+      "title": "Senior Software Engineer",
+      "description": "Senior Software Engineer role at Sixth Street Labs. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-04T14:31:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0032",
+      "salary_min": 126000,
+      "salary_max": 177200,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Sixth Street Labs"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0033",
+      "title": "Software Engineer II",
+      "description": "Software Engineer II role at Greenbelt Software. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-05T14:32:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0033",
+      "salary_min": 127000,
+      "salary_max": 178400,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Greenbelt Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0034",
+      "title": "Backend Software Engineer",
+      "description": "Backend Software Engineer role at Pecan Street Tech. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-06T14:33:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0034",
+      "salary_min": 128000,
+      "salary_max": 179600,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Pecan Street Tech"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0035",
+      "title": "Software Engineer - Platform",
+      "description": "Software Engineer - Platform role at Barton Springs Digital. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-07T14:34:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0035",
+      "salary_min": 129000,
+      "salary_max": 180800,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Barton Springs Digital"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0036",
+      "title": "Staff Software Engineer",
+      "description": "Staff Software Engineer role at Mopac Systems. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-08T14:35:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0036",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": false,
+      "contract_time": "part_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Mopac Systems"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0037",
+      "title": "Software Engineer",
+      "description": "Software Engineer role at Zilker Software Co. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-09T14:36:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0037",
+      "salary_min": 131000,
+      "salary_max": 183200,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Zilker Software Co"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0038",
+      "title": "Senior Software Engineer",
+      "description": "Senior Software Engineer role at Congress Ave Labs. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-10T14:37:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0038",
+      "salary_min": 132000,
+      "salary_max": 184400,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Congress Ave Labs"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0039",
+      "title": "Software Engineer II",
+      "description": "Software Engineer II role at Waterloo Park Software. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-11T14:38:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0039",
+      "salary_min": 133000,
+      "salary_max": 185600,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Waterloo Park Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0040",
+      "title": "Backend Software Engineer",
+      "description": "Backend Software Engineer role at Lonestar Software. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-12T14:39:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0040",
+      "salary_min": 134000,
+      "salary_max": 186800,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Lonestar Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0041",
+      "title": "Software Engineer - Platform",
+      "description": "Software Engineer - Platform role at Capitol Tech. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-13T14:40:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0041",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Capitol Tech"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0042",
+      "title": "Staff Software Engineer",
+      "description": "Staff Software Engineer role at Riverbend Systems. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-14T14:41:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0042",
+      "salary_min": 136000,
+      "salary_max": 189200,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Riverbend Systems"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0043",
+      "title": "Software Engineer",
+      "description": "Software Engineer role at Bluebonnet Cloud. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-15T14:42:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0043",
+      "salary_min": 45,
+      "salary_max": 65,
+      "salary_is_predicted": 1,
+      "contract_time": "part_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Bluebonnet Cloud"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0044",
+      "title": "Senior Software Engineer",
+      "description": "Senior Software Engineer role at Hill Country Apps. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-16T14:43:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0044",
+      "salary_min": 138000,
+      "salary_max": 191600,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Hill Country Apps"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0045",
+      "title": "Software Engineer II",
+      "description": "Software Engineer II role at Sixth Street Labs. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-17T14:44:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0045",
+      "salary_min": 139000,
+      "salary_max": 192800,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Sixth Street Labs"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0046",
+      "title": "Backend Software Engineer",
+      "description": "Backend Software Engineer role at Greenbelt Software. Experience with Python, Go and distributed systems required. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-18T14:45:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0046",
+      "salary_min": null,
+      "salary_max": null,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Greenbelt Software"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0047",
+      "title": "Software Engineer - Platform",
+      "description": "Software Engineer - Platform role at Pecan Street Tech. Strong JavaScript/TypeScript and React skills needed. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-19T14:46:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0047",
+      "salary_min": 141000,
+      "salary_max": 195200,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Pecan Street Tech"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0048",
+      "title": "Staff Software Engineer",
+      "description": "Staff Software Engineer role at Barton Springs Digital. Backend experience with Java and Kubernetes a plus. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-20T14:47:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0048",
+      "salary_min": 142000,
+      "salary_max": 196400,
+      "salary_is_predicted": false,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Barton Springs Digital"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0049",
+      "title": "Software Engineer",
+      "description": "Software Engineer role at Mopac Systems. Familiarity with AWS, Docker and CI/CD pipelines expected. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-21T14:48:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0049",
+      "salary_min": 143000,
+      "salary_max": 197600,
+      "salary_is_predicted": 1,
+      "contract_time": "full_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Mopac Systems"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    },
+    {
+      "id": "se-0050",
+      "title": "Senior Software Engineer",
+      "description": "Senior Software Engineer role at Zilker Software Co. C++ or Rust experience preferred for performance-critical systems. Collaborate with cross-functional teams to deliver insights.",
+      "created": "2026-11-22T14:49:00Z",
+      "redirect_url": "https://www.adzuna.com/land/ad/se-0050",
+      "salary_min": 45,
+      "salary_max": 65,
+      "salary_is_predicted": false,
+      "contract_time": "part_time",
+      "contract_type": "permanent",
+      "company": {
+        "display_name": "Zilker Software Co"
+      },
+      "location": {
+        "display_name": "Austin, TX",
+        "area": [
+          "US",
+          "Texas",
+          "Austin"
+        ]
+      },
+      "category": {
+        "label": "IT Jobs"
+      }
+    }
+  ]
+}
