@@ -1,11 +1,11 @@
 """The agent<->tools search loop, dedupe/relevance filtering, and broadening.
 
-CLAUDE.md §3: `agent (LLM.bind_tools) <-> tools (ToolNode)` runs until the
+docs/DESIGN.md §3: `agent (LLM.bind_tools) <-> tools (ToolNode)` runs until the
 model stops calling tools, then `collect_and_dedupe` turns whatever
 `search_jobs` fetched into the clean `postings` list the rest of the graph
-counts on. `route_volume`/`broaden_plan` (CLAUDE.md's "enough postings or
+counts on. `route_volume`/`broaden_plan` (docs/DESIGN.md's "enough postings or
 fetch again" conditional edge) live partly here (`broaden_plan`) and partly in
-`graph.py` (`route_volume`, a router, per CLAUDE.md §7 convention that routers
+`graph.py` (`route_volume`, a router, per docs/DESIGN.md §7 convention that routers
 never mutate state).
 
 Why `agent` is scripted deterministically in mock mode (not just "whatever the
@@ -25,7 +25,7 @@ MAX_TOOL_CALLS guard so a confused real model can't loop forever either way.
 
 Note on MAX_TOOL_CALLS scope: the budget is computed from `state["messages"]`
 (ToolMessage count), and `broaden_plan` deliberately clears that history
-before each new attempt (CLAUDE.md's fetch-node spec). So the guard caps tool
+before each new attempt (docs/DESIGN.md's fetch-node spec). So the guard caps tool
 calls *per search pass* (initial search, or one broaden attempt), not
 cumulatively across the whole run. With at most `MAX_FETCH_RETRIES` broadens,
 a full run is still hard-bounded (never infinite), just at up to
@@ -179,7 +179,7 @@ def is_relevant(posting_title: str, role: str, title_variants: list[str]) -> boo
     title_variants already came from an LLM/plan that understood the role, so
     a plain token overlap is enough to catch the rare off-topic result Adzuna
     includes anyway, without a model round-trip for every one of potentially
-    hundreds of postings (CLAUDE.md's fetch-node spec allows an LLM check only
+    hundreds of postings (docs/DESIGN.md's fetch-node spec allows an LLM check only
     "if genuinely ambiguous" — a token-overlap miss is rare enough in practice
     that a heuristic-only first pass is the right amount of machinery here).
     """
@@ -233,7 +233,7 @@ def collect_and_dedupe(state: AgentState, config) -> dict:
 
 
 def broaden_plan(state: AgentState) -> dict:
-    """Widen the search plan on a thin market, per CLAUDE.md's two-attempt
+    """Widen the search plan on a thin market, per docs/DESIGN.md's two-attempt
     broaden strategy: attempt 1 (first time here, `fetch_attempts == 1`) adds
     title wording and drops seniority; attempt 2 widens location and recency.
     `fetch_attempts` is only ever incremented by `collect_and_dedupe`, so its
@@ -270,6 +270,6 @@ def broaden_plan(state: AgentState) -> dict:
         "assumptions": state["assumptions"] + [note],
         # Clear the agent<->tools message history so the next loop starts
         # fresh against the new plan, rather than growing context forever
-        # across broaden attempts (CLAUDE.md's fetch-node spec).
+        # across broaden attempts (docs/DESIGN.md's fetch-node spec).
         "messages": [RemoveMessage(id=REMOVE_ALL_MESSAGES)],
     }

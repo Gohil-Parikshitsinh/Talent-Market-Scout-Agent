@@ -1,6 +1,6 @@
 """plan_search: turn the (now-clear-enough) HiringRequest into a SearchPlan.
 
-Phase 2's tools-engineer consumes `state["plan"]` to drive the agent<->tools
+Phase 2's search module consumes `state["plan"]` to drive the agent<->tools
 loop and owns `broaden_plan` (widening location/recency on a thin market); this
 node only produces the *first* plan.
 """

@@ -1,4 +1,4 @@
-"""Unit + integration tests for analysis-engineer's Phase 3 pipeline:
+"""Unit + integration tests for analysis module's Phase 3 pipeline:
 compute_stats (pure Python) and the Send-based fan_out -> analyse_batch ->
 merge_analysis skill pipeline. Fast, mock-mode-only (see conftest.py's
 autouse network block + require_mock_mode fixture).
@@ -163,7 +163,7 @@ def test_fan_out_batches_do_not_exceed_batch_size():
 
 
 def test_fan_out_exact_batch_count_for_200plus_postings():
-    """CLAUDE.md §2's ">200 postings" edge case, pinned to an exact number
+    """docs/DESIGN.md §2's ">200 postings" edge case, pinned to an exact number
     (not just "more than one", the looser check above). The raw fixture has
     265 records (250 unique after dedup, 15 duplicate ids) — fan_out itself
     doesn't dedupe (that's collect_and_dedupe/compute_stats's job), so at
@@ -199,7 +199,7 @@ def test_analyse_batch_empty_batch_never_crashes():
 
 
 def test_full_fixture_pipeline_produces_stats_and_top15_skills():
-    """Integration smoke test (CLAUDE.md Phase 3 'done when'): the full
+    """Integration smoke test (docs/DESIGN.md Phase 3 'done when'): the full
     250-posting fixture must flow through compute_stats -> fan_out ->
     analyse_batch (xN, mocked) -> merge_analysis with no exceptions, multiple
     batches, and a sensible top-15 skill list."""

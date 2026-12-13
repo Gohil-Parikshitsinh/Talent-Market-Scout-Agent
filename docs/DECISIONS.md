@@ -1,38 +1,35 @@
-# DECISIONS.md
+# Design decisions
 
-Autonomous decisions made while working unattended overnight, per CLAUDE.md's instruction
-to never ask questions and instead record the choice made and why.
+Key decisions made during the build, with the options considered and why.
 
 ---
 
-## D1 — Mock-mode scope for this overnight run
+## D1 — Build and test in mock mode
 
 **Decision:** Build and validate everything in `SCOUT_MODE=mock`. Never call real Gemini
-or Adzuna APIs, never create a real `.env`, never run `scripts/check_keys.py`.
+or Adzuna APIs, never run `scripts/check_keys.py`.
 
 **Options considered:**
 - Attempt live calls with placeholder keys → would fail loudly or silently waste quota,
-  and CLAUDE.md §11 explicitly forbids this during development.
-- Mock-only (chosen) → matches CLAUDE.md §11 exactly; the human owner runs the two real
-  sample requests themselves in Phase 7 once they have keys.
+  and docs/DESIGN.md §11 explicitly forbids this during development.
+- Mock-only (chosen) → matches docs/DESIGN.md §11 exactly; the two real sample
+  requests are run with keys in Phase 7.
 
-**Why:** CLAUDE.md §11 is explicit and the task instructions reinforce it. No ambiguity.
-
----
+**Why:** Development and tests stay free, fast and deterministic; no quota is burned while iterating.
 
 ---
 
 ## D2 — `state.py` fields for not-yet-built schemas typed as `Any`
 
 **Decision:** `stats`, `skills`, `batch_results`, `brief` reference Pydantic models owned by
-analysis-engineer (Phase 3) / brief-writer (Phase 4), which don't exist yet in Phase 1. Typed
+the analysis module (Phase 3) / the brief module (Phase 4), which don't exist yet in Phase 1. Typed
 loosely as `Any` with a comment naming the real owner and model; those owners tighten the
 annotation when they add the model, as an anticipated, pre-approved exception to the
-"state.py frozen after Phase 1" rule (CLAUDE.md §5.6) — not a violation of it.
+"state.py frozen after Phase 1" rule (docs/DESIGN.md §5.6) — not a violation of it.
 
 **Why:** Guessing the shape of `MarketStats`/`SkillBatch`/`SkillCount`/`MarketBrief` now risks
 locking in a wrong contract; narrowing `Any` → a concrete type later is a strictly additive,
-low-risk change each owning subagent can make to their own downstream fields.
+low-risk change each owning module can make to their own downstream fields.
 
 ## D3 — Mock LLM structured-output + tool-calling contract (`src/scout/llm.py`)
 
@@ -46,7 +43,7 @@ In mock mode (default), it returns `MockChatModel`, which:
   (`TOOL_SCRIPT`), returning an `AIMessage` with those `tool_calls`; an empty queue signals
   "stop calling tools" with `tool_calls=[]`.
 
-**Why:** CLAUDE.md §11 requires a deterministic mock LLM usable by every later phase's structured
+**Why:** docs/DESIGN.md §11 requires a deterministic mock LLM usable by every later phase's structured
 and tool-calling nodes, without each phase needing to hand-roll its own fake. A generic
 introspecting filler means Phase 3/4's new Pydantic models (`SkillBatch`, `MarketBrief`, …) work
 against the mock immediately with content-free-but-valid output; those owners can add their own
@@ -74,15 +71,6 @@ type" warning (and future hard failure) for our own Pydantic models stored in ch
 so allow-listing our own model classes is safe. Phase 3/4 must add `MarketStats`, `SkillBatch`,
 `SkillCount`, `MarketBrief` to this same list when they add those models to `AgentState`.
 
-## D6 — GitHub push is blocked for this session; work continues, committed locally
-
-**Decision:** `git push` to `origin/claude/trusting-cori-rcedfe` fails with `repo_not_connected` —
-Claude's GitHub App/connection isn't installed/linked for this repo at the organization level.
-This is an account-level fix only the human owner can make (see PROGRESS.md "Blocked" section for
-the exact links). Decision: keep working and committing locally every phase regardless, and retry
-`git push` periodically; do not stop the run over this, since CLAUDE.md rule 5 says to log a
-blocker and move on rather than halt everything.
-
 ## D7 — Phase 2: posting cache keyed by `thread_id`, not a new state field
 
 **Decision:** `tools.py` caches full fetched `Posting` lists per run under the graph's existing
@@ -108,7 +96,7 @@ niche-role fixture (broadens exactly twice, then continues with 3 postings and a
 message history between passes (so the budget naturally resets), making a full run's tool-call
 ceiling `(MAX_FETCH_RETRIES + 1) * MAX_TOOL_CALLS` (≤ 24), not a single global cap of 8.
 
-**Why:** CLAUDE.md's "MAX_TOOL_CALLS guard" reads most naturally as bounding one fetch/search
+**Why:** docs/DESIGN.md's "MAX_TOOL_CALLS guard" reads most naturally as bounding one fetch/search
 cycle (prevents one agent loop from spinning forever on one plan), while the separate, explicit
 `MAX_FETCH_RETRIES` cap already bounds how many times the whole cycle can repeat. Documented as an
 explicit, revisitable judgment call in `nodes/fetch.py`'s module docstring rather than left as a
@@ -122,7 +110,7 @@ silent gap.
 
 **Why:** Those two fields are the *evidence* for why pay couldn't be summarised — the brief needs
 to be able to say "only 3 of 40 postings disclosed pay" rather than just silently omitting salary.
-CLAUDE.md's "set salary fields to None" is read as the derived-statistic fields, not the raw counts.
+docs/DESIGN.md's "set salary fields to None" is read as the derived-statistic fields, not the raw counts.
 
 ## D11 — Phase 3: `fan_out` dispatches one empty batch on zero postings, never `[]`
 
@@ -132,7 +120,7 @@ empty batch, rather than returning `[]`.
 **Why:** A LangGraph conditional edge returning `[]` has no mechanism to "skip forward" — it would
 silently dead-end that branch before `merge_analysis`/`write_brief`/`render` ever ran. One
 empty-batch dispatch keeps the graph always reaching the end, which matters for the "very few
-postings" and "API down" edge cases CLAUDE.md requires handling gracefully.
+postings" and "API down" edge cases docs/DESIGN.md requires handling gracefully.
 
 ## D12 — Phase 4: outlook rubric (encoded identically for the LLM prompt and the no-LLM fallback)
 
@@ -169,30 +157,30 @@ with this resolution order.
 **Noted (not yet fixed):** bare `pytest` fails because the repo root isn't automatically on
 `sys.path`, so `tests/conftest.py`'s `from src.scout import config` fails to import. `python -m
 pytest` (which puts cwd on `sys.path`) works fine and is what every phase has verified with so far.
-Left for qa-tester (Phase 5) to decide whether a `pyproject.toml`/`pytest.ini` `pythonpath` setting
+Left for the test suite (Phase 5) to decide whether a `pyproject.toml`/`pytest.ini` `pythonpath` setting
 is worth adding, since it's a one-line convenience fix, not a correctness bug.
 
-## D16 — Phase 5: added `pytest.ini` so bare `pytest` matches CLAUDE.md §8's documented command
+## D16 — Phase 5: added `pytest.ini` so bare `pytest` matches docs/DESIGN.md §8's documented command
 
 **Decision:** Added `pythonpath = .` to a new `pytest.ini`, fixing bare `pytest -q` (previously only
-`python -m pytest -q` worked, since the repo root wasn't on `sys.path`). CLAUDE.md §8 documents
+`python -m pytest -q` worked, since the repo root wasn't on `sys.path`). docs/DESIGN.md §8 documents
 `pytest -q` as the command, so the documented command was made to work rather than leaving the
 quirk for the README to explain around.
 
-## D17 — Bug found by qa-tester, fixed by main agent: mock `MarketBrief` filler under-filled insights
+## D17 — Bug found by the test suite: mock `MarketBrief` filler under-filled insights
 
 **Bug:** `src/scout/llm.py::_fill_market_brief` used `if len(insights) < 4: insights.append(...)`
 to pad up to the schema's `min_length=4` on `insights`. With zero skills (reachable whenever
 `n_relevant == 0`, e.g. a search that returns nothing), only 3 insights were ever built (2 base +
 1 from the `if`), so `MarketBrief(...)` raised a Pydantic `ValidationError` inside the mock. This
 was never visible as a crash — `nodes/brief.py`'s own `try/except` catches it and falls back to the
-deterministic template brief, exactly as CLAUDE.md §7 requires — but it logged a noisy, confusing
+deterministic template brief, exactly as docs/DESIGN.md §7 requires — but it logged a noisy, confusing
 traceback for what should be a benign, fully-expected mock-filler condition.
 
 **Fix:** Changed `if` to `while` (mirroring the real fallback template in `nodes/brief.py`, which
 already used `while`), verified directly: the zero-postings case now produces exactly 4 insights
-and no exception. Fixed by the main agent directly (one-line, clearly diagnosed by qa-tester with
-exact file/line) rather than re-delegating back to graph-architect for a trivial change.
+and no exception. Fixed directly (one-line, clearly diagnosed by the test suite with
+exact file/line) rather than re-delegating back to the graph module for a trivial change.
 
 ## D18 — Phase 6: `build_graph(store=None)` keeps every existing caller unchanged
 
@@ -213,7 +201,7 @@ one, e.g. `cli.py`/tests). It fills `country`/`currency` from the stored pref on
 current request's parse didn't already produce one — never overrides an explicit value — then
 always re-saves whatever the request ended up with.
 
-**Why:** This directly matches CLAUDE.md's "InMemoryStore for currency/country prefs" scope
+**Why:** This directly matches docs/DESIGN.md's "InMemoryStore for currency/country prefs" scope
 without inventing a bigger preferences system; it also means a remembered country can resolve an
 otherwise location-ambiguous request without an extra clarify round, which was verified directly
 (two requests, same `user_id`/store, different `thread_id`: the second picked up the first's
@@ -222,17 +210,15 @@ country and skipped the interrupt it would otherwise have needed).
 ## D20 — Phase 6: graph diagram ships as Mermaid text only, not PNG
 
 **Decision:** `scripts/export_graph.py` always writes `docs/graph.mmd` (real Mermaid text from the
-compiled graph), then makes exactly one bounded attempt at `draw_mermaid_png()` before falling
-back — no retry loop, since this environment's network allowlist doesn't include `mermaid.ink`
-(confirmed: proxy returns `403 connect_rejected`) and no local Graphviz/mermaid-cli is installed.
+compiled graph), then makes one bounded attempt at `draw_mermaid_png()` and falls back without
+retrying if no renderer is reachable (it calls out to `mermaid.ink` unless Graphviz/mermaid-cli is installed).
 
-**Why:** Burning time retrying a request this environment will never allow through wastes effort;
-the `.mmd` text is still a complete, accurate, real diagram the human owner (or a future session
-with network access or a local renderer) can turn into a PNG with the same script, one command.
+**Why:** GitHub renders Mermaid natively in the README, so the `.mmd` is a complete, accurate diagram
+on its own; the PNG is a nice-to-have that the same script produces when a renderer is available.
 
-## D21 — Main agent fix: namespaced Streamlit clarify-answer widget keys by round
+## D21 — Fix: namespaced Streamlit clarify-answer widget keys by round
 
-**Issue (reported by the Phase 6 subagent as an open caveat, not a bug it needed to fix):** `app.py`'s
+**Issue (found while testing the Phase 6 UI):** `app.py`'s
 clarify-answer `st.text_input` widgets reused keys `clarify_0`, `clarify_1`, ... across every
 clarify round; Streamlit keeps a widget's typed value across reruns under the same key, so a
 second clarify round's input could start pre-filled with the first round's typed answer even

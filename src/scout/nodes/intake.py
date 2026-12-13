@@ -31,7 +31,7 @@ def _user_id() -> str:
     """Stable key to store prefs under. `app.py` sets `configurable.user_id`
     to a per-browser-session uuid; `cli.py`/tests never set one, which is
     fine — falling back to a fixed "default" key just means "one user per
-    process", which is true for both of those callers anyway (CLAUDE.md §6:
+    process", which is true for both of those callers anyway (docs/DESIGN.md §6:
     "simplicity wins")."""
     try:
         return get_config().get("configurable", {}).get("user_id", "default")
@@ -70,7 +70,7 @@ def intake(state: AgentState) -> dict:
         try:
             request = llm.invoke(raw_input)
         except Exception:
-            # Never raise out of a node for an external-call failure (CLAUDE.md §7).
+            # Never raise out of a node for an external-call failure (docs/DESIGN.md §7).
             logger.exception("intake: structured parse of raw_input failed")
             request = None
 

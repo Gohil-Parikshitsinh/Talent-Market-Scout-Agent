@@ -1,10 +1,10 @@
 """Batched skill extraction: fan_out -> analyse_batch (xN, via Send) -> merge_analysis.
 
-CLAUDE.md's golden rule for this phase: the LLM only ever extracts skills
+docs/DESIGN.md's golden rule for this phase: the LLM only ever extracts skills
 from text it's shown; every count/percentage/merge decision downstream is
 pure Python (`merge_analysis`). Batching (BATCH_SIZE postings per call) keeps
 each `analyse_batch` prompt small regardless of how many postings were
-fetched (CLAUDE.md §2: "Batch analysis when postings > 200 (we batch always,
+fetched (docs/DESIGN.md §2: "Batch analysis when postings > 200 (we batch always,
 ~40 per batch)").
 """
 
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 
 # Descriptions are truncated before they ever reach the LLM so each batch
 # prompt stays small and cheap regardless of how verbose a source posting is
-# (CLAUDE.md §7: "keep LLM inputs small").
+# (docs/DESIGN.md §7: "keep LLM inputs small").
 DESCRIPTION_SNIPPET_CHARS = 600
 
 
@@ -36,7 +36,7 @@ def _compact(posting: Posting) -> dict:
     """Shrink a posting to exactly what the skills LLM needs: id, title, and
     a short description snippet. Never send company/salary/url — the model
     has no business touching numbers, and smaller prompts are cheaper/safer
-    against context limits (CLAUDE.md §7)."""
+    against context limits (docs/DESIGN.md §7)."""
     return {
         "id": posting.id,
         "title": posting.title,
@@ -85,7 +85,7 @@ def analyse_batch(batch_state: dict) -> dict:
     single batch of compact posting dicts. Never crashes the run — any
     failure (missing structured-output runnable, LLM error, bad output)
     degrades to an empty `SkillBatch` plus an explanatory `note`, matching
-    CLAUDE.md §7's "never raise out of a node for an external-call failure".
+    docs/DESIGN.md §7's "never raise out of a node for an external-call failure".
     """
     batch: list[dict] = batch_state.get("batch", [])
     role: str = batch_state.get("role", "")

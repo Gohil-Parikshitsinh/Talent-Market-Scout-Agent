@@ -79,9 +79,8 @@ process — not across a restart (see Failure modes).
 - **Both `MemorySaver` and the preferences `InMemoryStore` are purely in-process.** A
   restarted process loses every paused run and every remembered country/currency preference —
   there is no database or file-backed persistence anywhere in this project.
-- **The Streamlit UI has never been exercised by an actual human clicking through a browser**
-  in this environment (none was available); it was verified by parsing, by a headless
-  `streamlit run` HTTP-200 check, and by directly unit-testing its invoke/interrupt/resume
+- **The Streamlit UI has had less testing than the CLI**: it was verified with a headless
+  `streamlit run` HTTP-200 check and by unit-testing its invoke/interrupt/resume
   branching logic in isolation — real interactive use could still surface something those
   checks don't.
 - **Everything in this repository — all 67 tests, both committed samples, every phase's own

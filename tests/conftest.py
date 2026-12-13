@@ -1,9 +1,9 @@
 """Shared pytest fixtures: network is blocked everywhere, always.
 
-CLAUDE.md §11: tests must never be able to reach the real Gemini or Adzuna
+docs/DESIGN.md §11: tests must never be able to reach the real Gemini or Adzuna
 APIs, even if SCOUT_MODE is accidentally exported as "live" in the shell that
 runs pytest, or a future node forgets to route through the mock. This file is
-intentionally minimal — qa-tester (Phase 5) builds further fixtures on top of
+intentionally minimal — test suite (Phase 5) builds further fixtures on top of
 it (e.g. loading tests/fixtures/adzuna/*.json, scripting TOOL_SCRIPT).
 """
 
@@ -45,7 +45,7 @@ def require_mock_mode():
     """Hard stop if the test session isn't running in mock mode at all —
     config.SCOUT_MODE is read once at import time, so this can't be fixed by
     monkeypatching the environment mid-test; it must be mock before pytest
-    even starts (it is, by default: CLAUDE.md §11)."""
+    even starts (it is, by default: docs/DESIGN.md §11)."""
     assert scout_config.SCOUT_MODE == "mock", (
         "Tests must run with SCOUT_MODE=mock (the default). Refusing to run "
         f"with SCOUT_MODE={scout_config.SCOUT_MODE!r}."

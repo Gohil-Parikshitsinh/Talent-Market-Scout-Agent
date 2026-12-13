@@ -1,8 +1,8 @@
 """compute_stats: every number in `MarketStats`, computed in pure Python.
 
-CLAUDE.md's golden rule for Phase 3: "No LLM touches numbers." This module
+docs/DESIGN.md's golden rule for Phase 3: "No LLM touches numbers." This module
 makes zero LLM calls — it only counts, sorts, and does arithmetic on
-`state["postings"]`. The brief-writer's prompt is only ever allowed to narrate
+`state["postings"]`. The the brief module's prompt is only ever allowed to narrate
 the `MarketStats` this node produces, never recompute or override it.
 """
 
@@ -21,7 +21,7 @@ logger = logging.getLogger(__name__)
 
 
 def _dedupe_by_id(postings: list[Posting]) -> list[Posting]:
-    """Defensive re-dedupe by id. `collect_and_dedupe` (Phase 2/tools-engineer)
+    """Defensive re-dedupe by id. `collect_and_dedupe` (Phase 2)
     is the primary place this happens, but stats must never silently
     double-count a posting just because an upstream filter missed a
     duplicate — this node owns the numbers, so it owns this guarantee too."""
@@ -38,7 +38,7 @@ def _dedupe_by_id(postings: list[Posting]) -> list[Posting]:
 def _parse_created(raw: str) -> Optional[datetime]:
     """Best-effort ISO 8601 parse; malformed/missing dates are logged and
     simply excluded from the recency counts rather than crashing the node
-    (CLAUDE.md §7: never raise out of a node for bad external data)."""
+    (docs/DESIGN.md §7: never raise out of a node for bad external data)."""
     if not raw:
         return None
     try:
@@ -65,7 +65,7 @@ def _pct_within_days(postings: list[Posting], now: datetime, days: int) -> float
 
 def compute_stats(state: AgentState) -> dict:
     """Pure-Python MarketStats computation. Returns only the changed keys
-    (`stats`, `assumptions`) per CLAUDE.md §7's node convention."""
+    (`stats`, `assumptions`) per docs/DESIGN.md §7's node convention."""
     postings = _dedupe_by_id(state["postings"])
     assumptions: list[str] = list(state.get("assumptions", []))
     n = len(postings)

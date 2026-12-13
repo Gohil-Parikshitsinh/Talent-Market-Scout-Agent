@@ -1,6 +1,6 @@
-"""Output schemas for the final `MarketBrief` (Phase 4/brief-writer).
+"""Output schemas for the final `MarketBrief` (Phase 4/brief module).
 
-CLAUDE.md's golden rule applies here more than anywhere else: "the LLM reads,
+docs/DESIGN.md's golden rule applies here more than anywhere else: "the LLM reads,
 Python counts". Every numeric field an `Insight` could reference (confidence,
 n_postings) is **computed in code** (`confidence_for`) and the LLM's own
 opinion on them is overwritten after generation in `nodes/brief.py` — the
@@ -25,7 +25,7 @@ from .state import QA
 
 def confidence_for(n: int) -> Literal["High", "Medium", "Low"]:
     """The *only* place an Insight's confidence is decided. Thresholds come
-    from `config.py` (CLAUDE.md §3: "computed in code, LLM can't override") so
+    from `config.py` (docs/DESIGN.md §3: "computed in code, LLM can't override") so
     a live Gemini call's own guess at confidence is never trusted —
     `nodes/brief.py` overwrites whatever the LLM wrote with this.
     """
@@ -126,7 +126,7 @@ class RunNotes(BaseModel):
 
 
 class MarketBrief(BaseModel):
-    """The final structured output of the whole pipeline (CLAUDE.md §2: "Brief
+    """The final structured output of the whole pipeline (docs/DESIGN.md §2: "Brief
     produced through Pydantic structured output — never parsed from free
     text"). `run_notes` is always code-filled; `insights[*].confidence` /
     `n_postings` are always code-overwritten; everything else is the LLM's

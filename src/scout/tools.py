@@ -1,6 +1,6 @@
 """Adzuna Jobs API client + the `search_jobs` tool bound to the fetch-loop LLM.
 
-CLAUDE.md §11: this module is the *only* place that knows how to reach the
+docs/DESIGN.md §11: this module is the *only* place that knows how to reach the
 real Adzuna API, and the only place that knows how to stand in for it with
 fixtures when `SCOUT_MODE != "live"` (the default). Everything downstream
 (`nodes/fetch.py`) only ever calls the `search_jobs` tool and never touches
@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 # runs within one process) so analysis nodes can retrieve the *full* posting
 # list the tool actually fetched; a long-lived server process would eventually
 # want an eviction policy, but for a CLI/Streamlit-single-session tool this
-# simple dict is the right amount of complexity (CLAUDE.md: avoid speculative
+# simple dict is the right amount of complexity (docs/DESIGN.md: avoid speculative
 # abstraction) — see Open Issues in the Phase 2 handoff report.
 # ---------------------------------------------------------------------------
 _POSTINGS_CACHE: dict[str, list[Posting]] = {}
@@ -54,7 +54,7 @@ _ERRORS_CACHE: dict[str, list[str]] = {}
 # Sentinel `what` values a caller (test or node) can pass to force a specific
 # failure mode without touching the network, in *either* mode — this keeps
 # "network off / bad key" scenarios testable the same way mock or live
-# (CLAUDE.md §11 + tools-engineer "done when": network off != crash).
+# (docs/DESIGN.md §11 + search module "done when": network off != crash).
 _SIMULATED_FAILURES = {
     "__429__": "simulated HTTP 429 (rate limited)",
     "__timeout__": "simulated request timeout",
@@ -95,7 +95,7 @@ def clear_run_cache(run_id: str) -> None:
 
 def _parse_predicted(value: Any) -> bool:
     """Adzuna (and our fixtures, deliberately) represent this as 0/1 *or*
-    true/false depending on client/version — CLAUDE.md §11 requires both be
+    true/false depending on client/version — docs/DESIGN.md §11 requires both be
     parsed, so this normalises either representation to a real bool."""
     if isinstance(value, bool):
         return value
@@ -179,7 +179,7 @@ def _fetch_page_live(what: str, where: str, country: str, page: int, max_days_ol
     except Exception as exc:
         # Final failure after tenacity's 3 attempts (or a non-retryable error):
         # return the same {"error", "results": []} shape a mock failure
-        # returns, never raise — CLAUDE.md §7 "never raise out of a node for
+        # returns, never raise — docs/DESIGN.md §7 "never raise out of a node for
         # external failures" extends to the client it calls.
         logger.warning("Adzuna request failed: %s", exc)
         return {"error": str(exc), "results": [], "count": 0}
@@ -220,7 +220,7 @@ def _fetch_page_mock(what: str, where: str, country: str, page: int, max_days_ol
 
     base = _match_route(what, where)
     if base is None:
-        # Unmatched what/where -> sparse fixture (CLAUDE.md §11), but only
+        # Unmatched what/where -> sparse fixture (docs/DESIGN.md §11), but only
         # has data on page 1; later pages run out gracefully, not an error.
         return _load_fixture(_SPARSE_FALLBACK) if page == 1 else _load_fixture("empty")
 

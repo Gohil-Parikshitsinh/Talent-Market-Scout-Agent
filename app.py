@@ -1,4 +1,4 @@
-"""Streamlit UI for the Talent Market Scout Agent (CLAUDE.md §6 Phase 6 extra).
+"""Streamlit UI for the Talent Market Scout Agent (docs/DESIGN.md §6 Phase 6 extra).
 
 Same mental model as `cli.py`'s resume loop, adapted to Streamlit's
 rerun-the-whole-script-on-every-interaction execution model:
@@ -14,7 +14,7 @@ rerun-the-whole-script-on-every-interaction execution model:
 
 Runs entirely in `SCOUT_MODE=mock` by default (see `src/scout/config.py`) —
 nothing here touches `GOOGLE_API_KEY`/`ADZUNA_APP_ID`, so it works with no
-`.env` at all, which is how this environment is set up.
+`.env` at all.
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ def _shared_graph():
     """One compiled graph + one `InMemoryStore`, shared by every browser
     session that hits this Streamlit *process* (`st.cache_resource` caches
     process-wide, unlike `st.session_state` which is per-session). That's
-    deliberate: the country/currency prefs store (CLAUDE.md §6) is meant to
+    deliberate: the country/currency prefs store (docs/DESIGN.md §6) is meant to
     persist "across requests in the same process", not just within one
     browser tab — each session still gets its own `thread_id`/`user_id` below,
     so separate conversations never cross-talk, only the prefs do.
@@ -46,7 +46,7 @@ def _shared_graph():
 
 
 def _new_thread_id() -> str:
-    """A fresh `thread_id` per run (CLAUDE.md §2: pause/resume happens on one
+    """A fresh `thread_id` per run (docs/DESIGN.md §2: pause/resume happens on one
     `thread_id`; a *new* request should not resume a previous, possibly
     already-finished, run)."""
     return str(uuid.uuid4())

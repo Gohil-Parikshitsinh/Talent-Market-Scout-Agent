@@ -1,5 +1,5 @@
 """LLM factory: the one place that knows whether we're talking to real Gemini
-or a deterministic offline stand-in (CLAUDE.md §11 — no live calls except in
+or a deterministic offline stand-in (docs/DESIGN.md §11 — no live calls except in
 Phase 7, done by a human with real keys).
 
 Everything downstream (nodes) only ever calls `get_llm()` or `structured(Model)`
@@ -29,7 +29,7 @@ In mock mode this is answered by `_fill_structured`, which:
      easier for their node.
 
 --------------------------------------------------------------------------
-Mock tool-calling contract (for tools-engineer, Phase 2)
+Mock tool-calling contract (for search module, Phase 2)
 --------------------------------------------------------------------------
 `bind_tools([...])` returns a cloned mock model that, on `.invoke(messages)`,
 pops the next scripted batch of tool calls off the module-level `TOOL_SCRIPT`
@@ -116,11 +116,11 @@ _CURRENCY_BY_COUNTRY = {
 }
 
 # Bare, single-word role families that span wildly different sub-disciplines
-# ("Engineer" could mean Software/Civil/Mechanical/...). CLAUDE.md's
+# ("Engineer" could mean Software/Civil/Mechanical/...). docs/DESIGN.md's
 # assess_clarity example.
 AMBIGUOUS_ROLES = {"engineer", "developer", "manager", "analyst", "consultant"}
 
-# Region/state-level places rather than a specific city — CLAUDE.md's
+# Region/state-level places rather than a specific city — docs/DESIGN.md's
 # "Texas (state) vs city" example.
 AMBIGUOUS_LOCATIONS = {
     "texas", "california", "karnataka", "maharashtra", "england", "scotland",
@@ -221,7 +221,7 @@ def _fill_skill_batch(raw_text: str) -> dict:
     `nodes/analyse.py` builds (one "id=... | title=... | description=..."
     line per posting), so the mock pipeline exercises realistic-looking,
     deterministic skill extraction instead of always returning an empty
-    batch (CLAUDE.md §11 / this file's module docstring: later phases may
+    batch (docs/DESIGN.md §11 / this file's module docstring: later phases may
     add their own `_SPECIAL_FILLERS` entry for more useful mock output)."""
     from .normalise import SKILL_ALIASES
 
@@ -499,7 +499,7 @@ _mock_singleton: Optional[MockChatModel] = None
 def get_llm():
     """Return the chat model to use, chosen once per call by `config.SCOUT_MODE`.
 
-    Mock is the default (CLAUDE.md §11): no key, no network, fully
+    Mock is the default (docs/DESIGN.md §11): no key, no network, fully
     deterministic. Live wraps ChatGoogleGenerativeAI with an InMemoryRateLimiter
     sized for the Gemini free tier plus retry, and is only ever exercised by a
     human running Phase 7 with real keys.

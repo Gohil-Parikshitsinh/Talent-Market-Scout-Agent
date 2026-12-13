@@ -1,4 +1,4 @@
-"""Interrupt/resume (CLAUDE.md §2 non-negotiable: pause via `interrupt()`,
+"""Interrupt/resume (docs/DESIGN.md §2 non-negotiable: pause via `interrupt()`,
 resume with `Command(resume=...)`, on the same `thread_id`, via `MemorySaver`).
 
 These tests build the real compiled graph (`build_graph()`) and drive it
@@ -70,7 +70,7 @@ def test_resume_on_same_thread_id_continues_the_paused_run_and_logs_qa():
 
 
 def test_two_vague_answer_rounds_apply_default_and_run_completes():
-    """CLAUDE.md's documented behaviour: "double-vague -> assumption". Two
+    """docs/DESIGN.md's documented behaviour: "double-vague -> assumption". Two
     rounds of non-answers must not trigger a third clarify interrupt -
     `apply_clarify_default` kicks in and the run proceeds all the way to a
     `brief`, with the default logged in `assumptions`."""

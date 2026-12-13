@@ -1,6 +1,6 @@
-"""Unit tests for analysis-engineer's salary + skill normalisation functions
+"""Unit tests for analysis module's salary + skill normalisation functions
 (src/scout/normalise.py). Fast, pure-Python, no LLM/network involved — these
-exercise exactly the heuristics CLAUDE.md §3 fixes (hourly/monthly/annual
+exercise exactly the heuristics docs/DESIGN.md §3 fixes (hourly/monthly/annual
 breakpoints, predicted-salary exclusion, IQR outlier drop, alias merge).
 """
 
@@ -42,7 +42,7 @@ def test_disclosed_requires_non_predicted_and_some_value():
 
 def test_predicted_salary_as_int_one_also_excluded():
     """Posting.salary_is_predicted is typed bool, but pydantic lax-mode
-    coerces a raw `1` the same as `True` (CLAUDE.md §11: source data may use
+    coerces a raw `1` the same as `True` (docs/DESIGN.md §11: source data may use
     either 0/1 or true/false) — confirm the exclusion rule holds either way."""
     assert not is_salary_disclosed(_posting(salary_min=1000, salary_max=2000, salary_is_predicted=1))
     assert is_salary_disclosed(_posting(salary_min=1000, salary_max=2000, salary_is_predicted=0))
@@ -56,7 +56,7 @@ def test_disclosed_point_is_midpoint_or_the_single_bound():
 
 
 # ---------------------------------------------------------------------------
-# Period detection breakpoints (CLAUDE.md §3 / config.py).
+# Period detection breakpoints (docs/DESIGN.md §3 / config.py).
 # ---------------------------------------------------------------------------
 
 

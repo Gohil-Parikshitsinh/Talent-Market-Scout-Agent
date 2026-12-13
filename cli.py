@@ -72,7 +72,7 @@ def save_run(raw_input: str, state: dict) -> Path:
     (out_dir / "run.json").write_text(json.dumps(payload, indent=2, default=_json_default))
 
     if brief is not None:
-        # Phase 4 (brief-writer): write the authoritative brief.json (via
+        # Phase 4 (brief): write the authoritative brief.json (via
         # MarketBrief.model_dump_json, not the generic `_json_default` dump
         # above which is only for run.json's mixed bag of models) plus the
         # Markdown rendering, into the same `runs/<timestamp>/` directory.

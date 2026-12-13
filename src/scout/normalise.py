@@ -1,11 +1,11 @@
 """Normalisation helpers shared across nodes.
 
-Owned jointly: tools-engineer's dedupe functions (Phase 2, postings
-id/title+company+city dedup) live here too — analysis-engineer (Phase 3) only
+Owned jointly: search module's dedupe functions (Phase 2, postings
+id/title+company+city dedup) live here too — analysis module (Phase 3) only
 adds the salary- and skill-normalisation functions below. If you're looking
 for posting dedupe, it's elsewhere in this file; don't remove it when editing.
 
-CLAUDE.md's golden rule for this module: "No LLM touches numbers." Every
+docs/DESIGN.md's golden rule for this module: "No LLM touches numbers." Every
 function below is pure Python — the LLM only ever supplies the *raw* skill
 strings (via analyse_batch); turning those into canonical, comparable names,
 and turning raw salary numbers into one comparable annual figure, is
@@ -32,7 +32,7 @@ from .state import Posting
 # (country searched), not of each individual `Posting`. This is a small,
 # static map rather than a live FX/locale service because we only ever need
 # it to label a number we already computed, never to convert between
-# currencies (CLAUDE.md: no off-the-shelf market-data product as core logic).
+# currencies (docs/DESIGN.md: no off-the-shelf market-data product as core logic).
 CURRENCY_BY_COUNTRY = {
     "in": "INR", "us": "USD", "gb": "GBP", "ca": "CAD", "au": "AUD",
     "de": "EUR", "sg": "SGD", "fr": "EUR", "nl": "EUR", "nz": "NZD",
@@ -52,7 +52,7 @@ def currency_for(country: Optional[str]) -> str:
 def is_salary_disclosed(posting: Posting) -> bool:
     """Employer-disclosed pay only.
 
-    CLAUDE.md §3 is explicit: "`salary_is_predicted=1` counts as NOT
+    docs/DESIGN.md §3 is explicit: "`salary_is_predicted=1` counts as NOT
     disclosed". A source's own machine-learning salary *guess* dressed up as
     a number is exactly the kind of invented figure this project refuses to
     present as fact, so it's excluded before it ever reaches a stat.
@@ -79,7 +79,7 @@ def annualise_salary(value: float, currency: str) -> tuple[float, Literal["hourl
     """Classify + annualise one raw disclosed salary figure.
 
     Aggregated job postings give a bare number with no explicit pay period,
-    so the period has to be *inferred* from magnitude (CLAUDE.md §3's fixed
+    so the period has to be *inferred* from magnitude (docs/DESIGN.md §3's fixed
     breakpoints, kept in `config.py` so they're defensible in one place):
 
     - value < SALARY_HOURLY_CUTOFF (500): almost certainly an hourly rate —
@@ -138,7 +138,7 @@ def compute_salary_series(postings: list[Posting], currency: str) -> tuple[list[
     disclosed raw point, annualise it, then drop IQR outliers.
 
     Returns (annual values ready for median/P25/P75, human-readable
-    assumption notes) — CLAUDE.md requires every normalisation decision
+    assumption notes) — docs/DESIGN.md requires every normalisation decision
     (how many were converted, how many dropped) to be logged to
     `assumptions`, not applied silently.
     """
@@ -262,7 +262,7 @@ def canonical_skill(raw: str) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Posting dedupe (tools-engineer, Phase 2)
+# Posting dedupe (search module, Phase 2)
 # ---------------------------------------------------------------------------
 # Two independent reasons the same real-world job can appear more than once in
 # `postings`: (1) Adzuna returns the exact same listing (same `id`) for more

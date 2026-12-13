@@ -1,10 +1,9 @@
-"""Export the compiled graph's structure (CLAUDE.md §6 Phase 6 extra).
+"""Export the compiled graph's structure (docs/DESIGN.md §6 Phase 6 extra).
 
 Writes `docs/graph.mmd` (Mermaid text, always) and tries for `docs/graph.png`
 too, but only via a *single*, short-timeout attempt at LangChain's built-in
 `draw_mermaid_png()` — which calls out to the public mermaid.ink renderer.
-This environment's network is an allowlist that does not include mermaid.ink,
-so that call is expected to fail (fast, thanks to its own 10s request
+If mermaid.ink isn't reachable (offline, firewalled), that call fails (fast, thanks to its own 10s request
 timeout, and `max_retries=0` here so it doesn't even retry once); when it
 does, this script logs why and leaves `docs/graph.mmd` as the deliverable.
 A human with network access to mermaid.ink (or a local mermaid-cli/graphviz
@@ -45,7 +44,7 @@ def main() -> None:
         png_bytes = graph.draw_mermaid_png(max_retries=0)
     except Exception as exc:  # noqa: BLE001 - deliberately broad, see module docstring
         logger.info(
-            "Skipping docs/graph.png: mermaid.ink isn't reachable from this environment (%s: %s). "
+            "Skipping docs/graph.png: mermaid.ink isn't reachable (%s: %s). "
             "docs/graph.mmd is the diagram; render it with any Mermaid-capable "
             "viewer, or re-run this script somewhere with network access to "
             "mermaid.ink / a local mermaid-cli install.",

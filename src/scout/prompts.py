@@ -1,8 +1,8 @@
-"""Every LLM-facing prompt string for the project lives here (CLAUDE.md §7:
+"""Every LLM-facing prompt string for the project lives here (docs/DESIGN.md §7:
 "All prompts in prompts.py"). Earlier phases (intake/clarity/plan/agent/
 skills) built their model inputs as small inline context strings directly in
 their nodes rather than through this file — that's existing Phase 1-3 work
-and out of scope for brief-writer to move. This file holds brief-writer's own
+and out of scope for brief module to move. This file holds the brief module's own
 prompt (the only one not yet centralised) plus the helpers that build its
 input text, so Phase 4 at least follows the convention going forward.
 """
@@ -20,7 +20,7 @@ from .state import HiringRequest, MarketStats, SkillCount
 
 # The single system instruction for the brief-writing call. Every rule here
 # exists to stop the model from doing the one thing this project forbids:
-# inventing or recomputing a number (CLAUDE.md's "the LLM reads, Python
+# inventing or recomputing a number (docs/DESIGN.md's "the LLM reads, Python
 # counts"). Keeping it as one explicit checklist (rather than prose) makes it
 # easy to defend line-by-line in a live walkthrough, and easy to re-send
 # verbatim on the one allowed retry with a validation error appended.
@@ -45,7 +45,7 @@ why there aren't any), and "skills" (top requested skills/tools).
 brief content itself.
 """
 
-# Appended verbatim to the system prompt on the one allowed retry (CLAUDE.md
+# Appended verbatim to the system prompt on the one allowed retry (docs/DESIGN.md
 # agent-file: "On failure, retry once with the error message"). Keeping this
 # as a template (not folded into BRIEF_SYSTEM_PROMPT) keeps the first attempt
 # short and only spends the extra tokens when something actually went wrong.
@@ -116,7 +116,7 @@ def build_brief_evidence(
 ) -> str:
     """The one HumanMessage the brief-writing call ever sees: role/location
     plus the STATS/SKILLS/OUTLOOK SIGNALS JSON. Everything the LLM is allowed
-    to say a number about is in this one block (CLAUDE.md's "the brief prompt
+    to say a number about is in this one block (docs/DESIGN.md's "the brief prompt
     may use ONLY numbers from MarketStats")."""
     payload = {
         "role": request.role,

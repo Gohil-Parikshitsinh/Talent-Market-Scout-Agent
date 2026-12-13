@@ -2,21 +2,21 @@
 
 Phase 1 wires START -> intake -> assess_clarity -> (clarify loop | default) ->
 plan_search, then a chain of trivial pass-through stubs standing in for the
-rest of the pipeline (CLAUDE.md §3 diagram), so the graph compiles end-to-end
+rest of the pipeline (docs/DESIGN.md §3 diagram), so the graph compiles end-to-end
 and the overall shape is visible before Phase 2/3/4 fill each stub in.
 
-Phase 3 (analysis-engineer) replaced the compute_stats/fan_out_analyse/
+Phase 3 (analysis) replaced the compute_stats/fan_out_analyse/
 merge_analysis stubs with real nodes: compute_stats -> (fan_out router,
 Send-based) -> analyse_batch (xN, parallel) -> merge_analysis. Phase 2
-(tools-engineer) replaced `agent`/`collect_and_dedupe` with the real
-agent<->tools search loop below. Phase 4 (brief-writer) replaced the
+(search) replaced `agent`/`collect_and_dedupe` with the real
+agent<->tools search loop below. Phase 4 (brief) replaced the
 `write_brief`/`render` stubs: `write_brief` (structured-output MarketBrief,
 with number-validation retry + deterministic template fallback) lives in
 `nodes/brief.py`; `render` is the small terminal no-op node defined below
 (actual `brief.json`/`brief.md` writing is a caller concern — see `render()`'s
 own docstring and `cli.py::save_run`).
 
-Routers return string literals matching edge names (CLAUDE.md §7) and are the
+Routers return string literals matching edge names (docs/DESIGN.md §7) and are the
 only place allowed to decide "what happens next" — nodes never do. The one
 exception is `fan_out` (Send-based conditional edge), which is the standard
 LangGraph map-reduce pattern: it returns a *list* of `Send` objects instead of
@@ -62,7 +62,7 @@ logger = logging.getLogger(__name__)
 def apply_clarify_default(state: AgentState) -> dict:
     """Reached only when clarify_rounds has hit MAX_CLARIFY_ROUNDS and the
     request is still judged unclear: stop asking, proceed with the request as
-    given, and say exactly what we assumed (CLAUDE.md's "say so in the brief"
+    given, and say exactly what we assumed (docs/DESIGN.md's "say so in the brief"
     rule) rather than silently guessing."""
     request = state["request"]
     clarity = state.get("clarity")
@@ -93,7 +93,7 @@ def route_clarity(state: AgentState) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Routers for the Phase 2 agent<->tools / broaden loop (CLAUDE.md §3's two
+# Routers for the Phase 2 agent<->tools / broaden loop (docs/DESIGN.md §3's two
 # conditional edges: "clarify or skip" above, "enough postings or fetch
 # again" below). `write_brief_stub`/`render_stub` further down are Phase 4's
 # remaining placeholders.
@@ -101,7 +101,7 @@ def route_clarity(state: AgentState) -> str:
 
 
 def route_tool_calls(state: AgentState) -> str:
-    """CLAUDE.md §3's `agent (LLM.bind_tools) <-> tools (ToolNode)` edge: keep
+    """docs/DESIGN.md §3's `agent (LLM.bind_tools) <-> tools (ToolNode)` edge: keep
     looping while the last AIMessage asked for tool calls, otherwise the
     search loop for this pass is done and dedupe can run. Same stop signal in
     mock mode (empty `TOOL_SCRIPT` -> empty `tool_calls`) and live mode (the
@@ -113,7 +113,7 @@ def route_tool_calls(state: AgentState) -> str:
 
 
 def route_volume(state: AgentState) -> str:
-    """CLAUDE.md §3's "enough postings or fetch again" conditional edge.
+    """docs/DESIGN.md §3's "enough postings or fetch again" conditional edge.
     `fetch_attempts` is incremented once per `collect_and_dedupe` pass
     (including the first, pre-broaden one), so `<= MAX_FETCH_RETRIES` lets
     exactly `MAX_FETCH_RETRIES` broaden_plan calls happen before giving up and
@@ -127,7 +127,7 @@ def route_volume(state: AgentState) -> str:
 
 
 def render(state: AgentState) -> dict:
-    """CLAUDE.md §3's final `render` node: terminal, no further state to
+    """docs/DESIGN.md §3's final `render` node: terminal, no further state to
     change (`write_brief` already set `brief`). Deliberately does *not* write
     `brief.json`/`brief.md` to disk itself — this node has no concept of "the
     output directory for this run" (that's a caller concern: `cli.py` picks
@@ -143,7 +143,7 @@ def build_graph(store: Optional[BaseStore] = None):
     """Compile the graph with a MemorySaver checkpointer so pause/resume works
     on a single `thread_id` across separate `.stream()`/`.invoke()` calls.
 
-    `store` (Phase 6 extra, CLAUDE.md §6): a LangGraph `BaseStore` is a
+    `store` (Phase 6 extra, docs/DESIGN.md §6): a LangGraph `BaseStore` is a
     cross-thread key-value store, separate from the per-thread `MemorySaver`
     checkpointer above — it's how `nodes/intake.py` remembers a user's last
     country/currency *across* separate requests (separate `thread_id`s),
@@ -164,9 +164,9 @@ def build_graph(store: Optional[BaseStore] = None):
     graph.add_node("apply_clarify_default", apply_clarify_default)
     graph.add_node("plan_search", plan_search)
 
-    # Phase 2 (tools-engineer): agent<->tools search loop, dedupe, broaden.
-    # Phase 3 (analysis-engineer) owns compute_stats/analyse_batch/merge_analysis
-    # below; Phase 4 (brief-writer) owns write_brief (nodes/brief.py) and the
+    # Phase 2 (search): agent<->tools search loop, dedupe, broaden.
+    # Phase 3 (analysis) owns compute_stats/analyse_batch/merge_analysis
+    # below; Phase 4 (brief) owns write_brief (nodes/brief.py) and the
     # `render` node defined just above.
     graph.add_node("agent", agent)
     graph.add_node("tools", ToolNode([search_jobs]))
@@ -188,13 +188,13 @@ def build_graph(store: Optional[BaseStore] = None):
     graph.add_edge("clarify", "assess_clarity")
     graph.add_edge("apply_clarify_default", "plan_search")
 
-    # agent<->tools loop (CLAUDE.md §3): agent decides what's left to search
+    # agent<->tools loop (docs/DESIGN.md §3): agent decides what's left to search
     # (or stops), tools runs any search_jobs calls and loops back to agent.
     graph.add_edge("plan_search", "agent")
     graph.add_conditional_edges("agent", route_tool_calls, {"tools": "tools", "collect_and_dedupe": "collect_and_dedupe"})
     graph.add_edge("tools", "agent")
 
-    # "Enough postings or fetch again" (CLAUDE.md §2): broaden_plan loops back
+    # "Enough postings or fetch again" (docs/DESIGN.md §2): broaden_plan loops back
     # into the same agent<->tools loop with a wider plan, capped at
     # MAX_FETCH_RETRIES attempts (route_volume), then proceeds regardless.
     graph.add_conditional_edges(
@@ -202,7 +202,7 @@ def build_graph(store: Optional[BaseStore] = None):
     )
     graph.add_edge("broaden_plan", "agent")
 
-    # Send-based fan-out (CLAUDE.md §3/§6 Phase 3): `fan_out` is a router, not
+    # Send-based fan-out (docs/DESIGN.md §3/§6 Phase 3): `fan_out` is a router, not
     # a node — it returns one Send("analyse_batch", {...}) per BATCH_SIZE
     # chunk of postings, so N postings cost ceil(N/BATCH_SIZE) LLM calls.
     graph.add_conditional_edges("compute_stats", fan_out, ["analyse_batch"])

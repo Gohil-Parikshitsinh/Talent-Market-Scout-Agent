@@ -1,6 +1,6 @@
 """Environment configuration and fixed thresholds.
 
-All magic numbers live here (CLAUDE.md §7: "No magic numbers in nodes") so every
+All magic numbers live here (docs/DESIGN.md §7: "No magic numbers in nodes") so every
 node/router can be read and reasoned about without hunting for constants, and so a
 human can defend every number in one place during a live walkthrough.
 """
@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # ---------------------------------------------------------------------------
-# Mode switch (CLAUDE.md §11): "mock" never touches the network and is the
+# Mode switch (docs/DESIGN.md §11): "mock" never touches the network and is the
 # default so an accidental `python cli.py ...` during development/tests can
 # never burn API quota or require secrets. Only a human explicitly exporting
 # SCOUT_MODE=live (Phase 7, with real keys in .env) uses the real APIs.
@@ -35,7 +35,7 @@ ADZUNA_APP_KEY = os.getenv("ADZUNA_APP_KEY", "")
 ADZUNA_COUNTRY = os.getenv("ADZUNA_COUNTRY", "in")
 
 # ---------------------------------------------------------------------------
-# Fixed thresholds — CLAUDE.md §3 "Fixed thresholds". Keeping these as plain
+# Fixed thresholds — docs/DESIGN.md §3 "Fixed thresholds". Keeping these as plain
 # module constants (not env-configurable) is deliberate: they encode the
 # assessment's non-negotiable behaviour (e.g. "broaden at most 2 times"), and
 # letting them drift via env vars would make that contract untestable.
@@ -53,7 +53,7 @@ MAX_FETCH_RETRIES = 2
 MAX_CLARIFY_ROUNDS = 2
 
 # Postings per LLM skill-extraction batch. Keeps each analyse_batch prompt
-# small/cheap regardless of how many postings were fetched (CLAUDE.md §2:
+# small/cheap regardless of how many postings were fetched (docs/DESIGN.md §2:
 # "Batch analysis when postings > 200 (we batch always, ~40 per batch)").
 BATCH_SIZE = 40
 
@@ -73,7 +73,7 @@ CONFIDENCE_MEDIUM_MIN = 10  # this <= n < CONFIDENCE_HIGH_MIN -> "Medium"; below
 # stats at all; otherwise a handful of guessed numbers would look authoritative.
 SALARY_MIN_DISCLOSURES = 5
 
-# Salary normalisation breakpoints (CLAUDE.md §3): a raw value below this is
+# Salary normalisation breakpoints (docs/DESIGN.md §3): a raw value below this is
 # almost certainly an hourly rate, not an annual/monthly salary.
 SALARY_HOURLY_CUTOFF = 500
 # A raw value at/above SALARY_HOURLY_CUTOFF but below this (for non-INR

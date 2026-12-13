@@ -1,4 +1,4 @@
-"""write_brief: the final structured-output call (CLAUDE.md §2: "Brief
+"""write_brief: the final structured-output call (docs/DESIGN.md §2: "Brief
 produced through Pydantic structured output — never parsed from free text").
 
 Three code-side guarantees this module exists to enforce, on top of whatever
@@ -40,7 +40,7 @@ _NUMBER_RE = re.compile(r"-?\d[\d,]*\.?\d*")
 
 
 # ---------------------------------------------------------------------------
-# Outlook signals (CLAUDE.md agent-file: "computed, passed to LLM")
+# Outlook signals (docs/DESIGN.md agent-file: "computed, passed to LLM")
 # ---------------------------------------------------------------------------
 
 
@@ -111,7 +111,7 @@ def _n_for_insight(insight: Insight, stats: Optional[MarketStats], skills: list[
 def _overwrite_insight_evidence(
     insights: list[Insight], stats: Optional[MarketStats], skills: list[SkillCount]
 ) -> list[Insight]:
-    """CLAUDE.md agent-file: "After generation, overwrite each insight's
+    """docs/DESIGN.md agent-file: "After generation, overwrite each insight's
     confidence + n with the code value." The LLM's own confidence/n_postings
     are never trusted past this point, by construction."""
     overwritten = []
@@ -159,7 +159,7 @@ def _closest_distance(n: float, valid: set[float]) -> float:
 
 def _validate_insights(insights: list[Insight], valid: set[float]) -> Optional[str]:
     """Returns None if every number in every insight's text traces back to
-    `valid` (within +/-1, for rounding - CLAUDE.md agent-file's own
+    `valid` (within +/-1, for rounding - docs/DESIGN.md agent-file's own
     tolerance), else a human-readable error describing the first offender
     (fed back into the one allowed retry)."""
     for insight in insights:
@@ -221,7 +221,7 @@ def _template_brief(
 ) -> MarketBrief:
     """Deterministic, LLM-free brief straight from `MarketStats`/`SkillCount`.
     Used when the structured call fails outright or still can't pass number
-    validation after one retry (CLAUDE.md §7: never crash a node for an
+    validation after one retry (docs/DESIGN.md §7: never crash a node for an
     external-call failure; degrade gracefully and say so).
     """
     n_relevant = stats.n_relevant if stats else 0
@@ -360,7 +360,7 @@ def _call_structured_brief(evidence_text: str, retry_error: Optional[str] = None
 
 
 def write_brief(state: AgentState) -> dict:
-    """CLAUDE.md §3's `write_brief (structured output)` node.
+    """docs/DESIGN.md §3's `write_brief (structured output)` node.
 
     Flow: build evidence -> ask the LLM -> validate every number in its
     insights against that evidence -> on failure, retry once with the error

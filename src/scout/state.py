@@ -1,26 +1,26 @@
 """AgentState and the Pydantic v2 models that flow through it.
 
-Frozen after Phase 1 (CLAUDE.md §5 rule 6): every node/router in every later
+Frozen after Phase 1 (docs/DESIGN.md §5 rule 6): every node/router in every later
 phase reads/writes exactly these keys, so a schema change here ripples
 everywhere and needs main-agent sign-off.
 
 Two fields below (`stats`, `brief`) and the batch item type for `batch_results`
 reference Pydantic models (`MarketStats`, `SkillBatch`, `SkillCount`,
-`MarketBrief`) that don't exist yet — they belong to analysis-engineer
-(Phase 3) and brief-writer (Phase 4). Rather than guess their shape now, those
+`MarketBrief`) that don't exist yet — they belong to analysis module
+(Phase 3) and brief module (Phase 4). Rather than guess their shape now, those
 fields are typed loosely (`Any`) with a comment pointing at who owns the real
-type; the owning subagent tightens the annotation when they add their model,
+type; the owning module tightens the annotation when they add their model,
 which is an explicitly-anticipated, main-agent-approved schema change, not a
 violation of the freeze.
 
-Phase 3 (analysis-engineer) update: `MarketStats`, `PostingSkills`,
+Phase 3 (analysis) update: `MarketStats`, `PostingSkills`,
 `SkillBatch`, `SkillCount` added below and `stats`/`batch_results`/`skills`
 tightened accordingly.
 
-Phase 4 (brief-writer) update: `brief` tightened from `Any` to
+Phase 4 (brief) update: `brief` tightened from `Any` to
 `Optional[MarketBrief]`. `MarketBrief` (and its nested `Insight`/
 `Recommendations`/`Outlook`/`RunNotes`) live in `schemas.py`, not here, since
-they're brief-writer's own output schema, not an intermediate state model —
+they're the brief module's own output schema, not an intermediate state model —
 imported at the bottom of this file to avoid a circular import (`schemas.py`
 imports `QA` from this module).
 """
@@ -95,7 +95,7 @@ class Posting(BaseModel):
     salary_min: Optional[float] = Field(None, description="Raw min salary from the source, pre-normalisation.")
     salary_max: Optional[float] = Field(None, description="Raw max salary from the source, pre-normalisation.")
     salary_is_predicted: bool = Field(
-        False, description="Source-estimated (not employer-disclosed) pay; counts as NOT disclosed per CLAUDE.md §3."
+        False, description="Source-estimated (not employer-disclosed) pay; counts as NOT disclosed per docs/DESIGN.md §3."
     )
     created: str = Field(..., description="ISO 8601 posting date; drives the recency/outlook signal.")
     description: str = Field(..., description="Truncated description text; the only thing the skills LLM reads.")
@@ -112,9 +112,9 @@ class EmployerCount(BaseModel):
 
 
 class MarketStats(BaseModel):
-    """Pure-Python market numbers computed in `nodes/stats.py`. CLAUDE.md's
+    """Pure-Python market numbers computed in `nodes/stats.py`. docs/DESIGN.md's
     golden rule for this module: the LLM never computes or overrides any of
-    these — `write_brief` (Phase 4/brief-writer) may only narrate them.
+    these — `write_brief` (Phase 4/brief module) may only narrate them.
 
     Salary fields (`salary_median`, `salary_p25`, `salary_p75`, `currency`)
     are `None` whenever `salary_n < SALARY_MIN_DISCLOSURES` — too few
@@ -149,7 +149,7 @@ class SkillBatch(BaseModel):
     """Structured output of one `analyse_batch` call (one `BATCH_SIZE` chunk
     of postings). `note` is set instead of raising when the LLM call itself
     failed, so a bad batch degrades to "no skills from this batch" rather
-    than crashing the run (CLAUDE.md §7)."""
+    than crashing the run (docs/DESIGN.md §7)."""
 
     items: list[PostingSkills] = Field(default_factory=list, description="One entry per posting in the batch (best-effort).")
     note: Optional[str] = Field(None, description="Set when this batch's LLM call failed or was skipped; never raised.")
@@ -171,7 +171,7 @@ class SkillCount(BaseModel):
 
 
 class AgentState(TypedDict):
-    """Everything that flows through the graph. See CLAUDE.md §3 for the table this mirrors."""
+    """Everything that flows through the graph. See docs/DESIGN.md §3 for the table this mirrors."""
 
     raw_input: str  # original user text, kept verbatim so re-parses can refer back to it
 
@@ -193,7 +193,7 @@ class AgentState(TypedDict):
 
     fetch_attempts: int  # how many times we've broadened+refetched; capped at MAX_FETCH_RETRIES
 
-    api_errors: list[str]  # every external-call failure, logged not raised (CLAUDE.md §7)
+    api_errors: list[str]  # every external-call failure, logged not raised (docs/DESIGN.md §7)
 
     stats: Optional[MarketStats]  # computed in pure Python by nodes/stats.py, no LLM involved
 

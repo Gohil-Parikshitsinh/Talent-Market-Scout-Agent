@@ -1,7 +1,7 @@
 # Clarifying questions asked and answers given
 
 Input: `python cli.py "Engineer, Texas"` (run in `SCOUT_MODE=mock`, the default — no real
-Gemini/Adzuna calls were made; see CLAUDE.md §11).
+Gemini/Adzuna calls were made; see docs/DESIGN.md §11).
 
 The initial request ("Engineer, Texas") was judged unclear for two reasons: "Engineer" spans
 many sub-disciplines (Software/Civil/Mechanical/...), and "Texas" is a state, not a specific

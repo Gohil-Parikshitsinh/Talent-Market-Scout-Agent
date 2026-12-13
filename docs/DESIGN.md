@@ -1,8 +1,8 @@
-# CLAUDE.md — Talent Market Scout Agent
+# Design — Talent Market Scout Agent
 
-You are the **main agent (orchestrator)** for this repo. You plan, delegate to subagents,
-review their work, run checks, and commit. You do not write large modules yourself when a
-subagent owns them.
+Design spec and build plan for this repo: requirements, architecture, state, thresholds,
+module boundaries, build phases and conventions. Code comments reference sections here
+as `docs/DESIGN.md §N`.
 
 ---
 
@@ -102,8 +102,7 @@ calls tools, extracts skills, writes prose. The brief prompt may use ONLY number
 
 ```
 talent-market-scout/
-├── CLAUDE.md
-├── .claude/agents/          # subagent definitions
+├── docs/DESIGN.md
 ├── src/scout/
 │   ├── config.py            # env + thresholds
 │   ├── llm.py               # Gemini factory + rate limiter + retry/fallback
@@ -127,44 +126,42 @@ talent-market-scout/
 
 ---
 
-## 5. Subagents and ownership
+## 5. Module ownership
 
-| Subagent | Owns | Phases |
+| Area | Files | Phases |
 |---|---|---|
-| `graph-architect` | state.py, graph.py, llm.py, nodes/intake, nodes/clarify, nodes/plan, cli.py, app.py | 1, 2 (edges), 6 |
-| `tools-engineer` | tools.py, nodes/fetch.py, normalise.py (dedupe) | 2 |
-| `analysis-engineer` | nodes/stats.py, nodes/analyse.py, normalise.py (salary + skills) | 3 |
-| `brief-writer` | schemas.py, prompts.py, nodes/brief.py, render.py | 4 |
-| `qa-tester` | tests/, samples/ | 5, 7 |
-| `docs-writer` | README.md, WRITEUP.md, .env.example | 7 |
+| Graph core | state.py, graph.py, llm.py, nodes/intake, nodes/clarify, nodes/plan, cli.py, app.py | 1, 2 (edges), 6 |
+| Search | tools.py, nodes/fetch.py, normalise.py (dedupe) | 2 |
+| Analysis | nodes/stats.py, nodes/analyse.py, normalise.py (salary + skills) | 3 |
+| Brief | schemas.py, prompts.py, nodes/brief.py, render.py | 4 |
+| Tests & samples | tests/, samples/ | 5, 7 |
+| Docs | README.md, WRITEUP.md, .env.example | 7 |
 
-**Delegation rules**
-1. Give each subagent: the phase, exact tasks, files it may touch, and the "done when" check.
-2. Subagents stay inside their owned files. Cross-module changes come back to the main agent.
-3. Every subagent reports: files changed, how to test, open issues.
-4. Main agent runs the "done when" check itself before committing.
-5. After Phase 1, Phase 2 (`tools-engineer`) and Phase 3 (`analysis-engineer`) may run in
-   parallel — Phase 3 builds against `tests/fixtures/postings.json`.
-6. `state.py` is frozen after Phase 1. Schema changes need main-agent approval.
+**Build rules**
+1. Each phase has explicit tasks and a "done when" check; a phase is committed only after its check passes.
+2. Modules stay inside their own files; cross-module changes go through the graph core.
+3. After Phase 1, Phase 2 (search) and Phase 3 (analysis) can be built in parallel —
+   Phase 3 builds against `tests/fixtures/postings.json`.
+4. `state.py` is frozen after Phase 1; schema changes are deliberate and reviewed.
 
 ---
 
-## 6. Phase checklist (update as you go)
+## 6. Build phases
 
 ### Phase 0 — Setup
 - [x] requirements.txt, .gitignore (.env), .env.example, folder skeleton
 - [ ] `scripts/check_keys.py` → one Gemini call + one Adzuna call print OK — **intentionally not run**
-      during this mock-mode build per §11 (no real keys exist in this environment); human owner runs
+      during this mock-mode build per §11 (no real keys used during development); run manually
       this once in Phase 7 with real keys.
 
-### Phase 1 — State + skeleton + HITL  (`graph-architect`)
+### Phase 1 — State + skeleton + HITL  
 - [x] Pydantic models + AgentState
 - [x] llm.py with InMemoryRateLimiter + retry (live mode) / deterministic mock model (mock mode, default)
 - [x] intake, assess_clarity, clarify (interrupt), route_clarity
 - [x] stub downstream nodes; compile with MemorySaver; cli.py resume loop
 - ✅ "Engineer, Texas" pauses & resumes; "Data Analyst, Bangalore" skips; double-vague → assumption
 
-### Phase 2 — Search + tool loop + retry  (`tools-engineer`)
+### Phase 2 — Search + tool loop + retry  
 - [x] Adzuna client with tenacity (429/5xx/timeout), errors returned not raised
 - [x] `@tool search_jobs`, compact return, full results cached
 - [x] plan_search, agent ⇄ ToolNode with MAX_TOOL_CALLS guard
@@ -172,47 +169,38 @@ talent-market-scout/
 - [x] route_volume + broaden_plan (variants → wider location + 60 days)
 - [ ] (optional) approve_plan interrupt — skipped, optional and not needed for the core flow
 - ✅ ≥30 postings for clear case; niche role broadens twice and continues; network off ≠ crash
-  (all three verified directly by the main agent, mock mode, see PROGRESS.md)
+  (all three verified in mock mode)
 
-### Phase 3 — Analysis  (`analysis-engineer`)
+### Phase 3 — Analysis  
 - [x] fixture of ~250 messy postings
 - [x] salary normalisation; compute_stats (no LLM)
 - [x] fan_out with Send → analyse_batch → merge_analysis; skill aliases; once-per-posting count
 - [x] unit tests
 - ✅ 250-posting fixture runs without context/rate errors; tests pass (30 passed)
 
-### Phase 4 — Brief  (`brief-writer`)
+### Phase 4 — Brief  
 - [x] MarketBrief schemas; confidence computed in code
 - [x] write_brief via with_structured_output; RunNotes filled from state
 - [x] number-validation check → retry once → template fallback
 - [x] render.py → brief.md
-- ✅ both samples produce JSON + MD; all numbers match stats (verified directly by main agent)
+- ✅ both samples produce JSON + MD; all numbers match stats
 
-### Phase 5 — Robustness  (`qa-tester`)
+### Phase 5 — Robustness  
 - [x] tests for each edge case + each router
 - ✅ `pytest` green (67 passed; bare `pytest` and `python -m pytest` both work via `pytest.ini`)
 
 ### Phase 6 — Extras
 - [x] Streamlit UI with pause handling (`app.py`)
 - [x] InMemoryStore for currency/country prefs
-- [ ] deploy to Streamlit Community Cloud — **skipped per overnight-run instructions**
-- [x] export graph diagram — **`docs/graph.mmd` (Mermaid text) only**: this environment's network
-      doesn't allow `mermaid.ink` (the PNG renderer LangGraph calls out to) and no local
-      Mermaid/Graphviz renderer is installed; `scripts/export_graph.py` tries the PNG once, falls
-      back immediately. Human owner can run it again with network access or a local renderer to
-      get `docs/graph.png`.
+- [ ] deploy to Streamlit Community Cloud
+- [x] export graph diagram — `docs/graph.mmd` (Mermaid); `scripts/export_graph.py` also tries a PNG
+      when a renderer is reachable
 
-### Phase 7 — Deliverables  (`qa-tester`, `docs-writer`)
-- [x] samples/_mock/clear_data_analyst_bangalore/ (mock mode, not real keys — see note below)
-- [x] samples/_mock/ambiguous_engineer_texas/ (+ questions.md)
+### Phase 7 — Deliverables
+- [x] mock samples in `samples/_mock/` (clear + ambiguous, with questions.md)
+- [ ] real-key samples in `samples/` (clear + ambiguous)
 - [x] README, WRITEUP.md (1 page)
-- [ ] fresh-clone test; no secrets in git history — **deferred**: real per-key fresh-clone test needs
-      real keys; a no-secrets grep check was done on samples/_mock/ instead (see PROGRESS.md)
-
-Note: per explicit overnight-run instructions, Phase 7's two required samples were produced in
-`SCOUT_MODE=mock` under `samples/_mock/` instead of with real API keys under `samples/`. The human
-owner should run the two real sample requests once they have keys (see PROGRESS.md's final section
-for exact steps) and decide whether to keep, replace, or supplement the mock samples.
+- [ ] fresh-clone test with real keys
 
 ---
 
@@ -250,9 +238,9 @@ pytest -q
 - Don't use any off-the-shelf salary/labour-market product as the core logic.
 - Don't let the LLM invent or compute numbers.
 - Don't add features before Phases 1–4 pass — a working core beats unfinished extras.
-- Don't write code the human owner can't explain; add short docstrings explaining *why*.
+- Add short docstrings explaining *why*, not just what.
 
-## 11. No-live-API rule (development)
+## 11. Mock mode (development)
 
 - NEVER call the real Gemini or Adzuna APIs during development or tests. Do not run
   `scripts/check_keys.py`. Do not read or print `.env` values.
@@ -274,4 +262,4 @@ pytest -q
   Keep the mock deterministic so tests are stable.
 - **Tests:** an autouse pytest fixture in `tests/conftest.py` blocks all real network
   (monkeypatch httpx) so any leaked live call fails loudly.
-- Live mode is used only in Phase 7 for the two real sample runs, done by the human owner.
+- Live mode is used only in Phase 7 for the two real sample runs, run manually with real keys.

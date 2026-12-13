@@ -1,4 +1,4 @@
-"""Malformed/unavailable LLM output (CLAUDE.md §2 "graceful handling...")
+"""Malformed/unavailable LLM output (docs/DESIGN.md §2 "graceful handling...")
 and the agent-file's "fake LLM returning None/garbage -> retry -> fallback,
 no crash" edge case.
 
@@ -13,7 +13,7 @@ simulate the three ways a structured-output call can go wrong:
   3. The returned runnable's `.invoke(...)` returns the wrong type entirely.
 
 Every one of these must degrade to a sensible code-side default/fallback,
-never raise out of the node (CLAUDE.md §7).
+never raise out of the node (docs/DESIGN.md §7).
 """
 
 from src.scout.nodes.brief import write_brief

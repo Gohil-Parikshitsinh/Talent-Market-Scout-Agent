@@ -1,5 +1,5 @@
-"""API 429/timeout/500 handling (CLAUDE.md §2 "graceful handling... API
-429/timeouts/errors" + tools-engineer's "network off != crash" done-when).
+"""API 429/timeout/500 handling (docs/DESIGN.md §2 "graceful handling... API
+429/timeouts/errors" + search module's "network off != crash" done-when).
 
 Three layers tested:
 1. `search_jobs` sentinel short-circuit (`__429__`/`__timeout__`/`__500__`),
@@ -137,7 +137,7 @@ def test_tenacity_does_not_retry_non_retryable_4xx(monkeypatch):
 def test_fetch_page_live_exhausts_retries_and_returns_error_not_raise(monkeypatch):
     """After 3 failed attempts (tenacity's stop_after_attempt(3)), the
     live-path wrapper must degrade to the same {"error", "results": []} shape
-    a mock failure returns — CLAUDE.md §7: never raise out of this layer."""
+    a mock failure returns — docs/DESIGN.md §7: never raise out of this layer."""
     calls = {"n": 0}
 
     def fake_send(self, request, **kwargs):

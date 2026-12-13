@@ -1,6 +1,6 @@
 """Unit tests for the routers in src/scout/graph.py.
 
-Routers never mutate state (CLAUDE.md §7) and return a fixed set of string
+Routers never mutate state (docs/DESIGN.md §7) and return a fixed set of string
 literals matching edge names — these tests hand-build minimal `AgentState`-
 shaped dicts (only the keys each router actually reads) and assert the exact
 branch string, without building or invoking the full graph.

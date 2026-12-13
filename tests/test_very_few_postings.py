@@ -2,10 +2,10 @@
 `niche_small_town` mock fixture, 3 results, never matches any of the real
 `_MOCK_ROUTES` so it's hit via the sparse fallback — see tools.py).
 
-CLAUDE.md requirements this exercises: broaden+refetch *at most* twice, then
+docs/DESIGN.md requirements this exercises: broaden+refetch *at most* twice, then
 continue anyway and say so; confidence computed in code must come out "Low"
 below CONFIDENCE_MEDIUM_MIN; the "why" must land in both `assumptions` and
-`brief.run_notes` (CLAUDE.md §2's "graceful handling... very few postings").
+`brief.run_notes` (docs/DESIGN.md §2's "graceful handling... very few postings").
 """
 
 import uuid

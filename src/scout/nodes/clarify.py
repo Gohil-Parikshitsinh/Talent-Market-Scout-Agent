@@ -4,7 +4,7 @@ assess_clarity asks "can we search on this?" (LLM/mock judgement -> ClarityCheck
 clarify is where we actually pause via `interrupt()`, then merge whatever the
 user answered back into `request` so assess_clarity can re-check it on resume.
 `route_clarity` (which decides whether to call clarify at all, and when to give
-up and apply a default instead) lives in graph.py per CLAUDE.md §7 convention.
+up and apply a default instead) lives in graph.py per docs/DESIGN.md §7 convention.
 """
 
 import logging
@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 # Answers that carry no real information. If every answer in a clarify round
 # is one of these, `request` is left unchanged on purpose: inventing a city or
 # role from a non-answer would silently assume facts not in evidence
-# (CLAUDE.md's core design rule), and would also defeat the "two vague answers
+# (docs/DESIGN.md's core design rule), and would also defeat the "two vague answers
 # -> default, don't loop forever" requirement by making the request look clear
 # when it isn't.
 _VAGUE_ANSWERS = {
